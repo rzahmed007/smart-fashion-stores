@@ -2,16 +2,34 @@
 /**
  * Plugin Name: Smart Fashion Stores — Customer Auth & Account API
  * Description: Hardened customer-only authentication, profile/address/password management, and isolated WooCommerce orders under /wp-json/sfs/v1.
- * Version: 1.2.0
+ * Version: 1.3.0
  */
 
 if (!defined('ABSPATH')) {
     exit;
 }
 
-function sfs_is_sfs_route(): bool {
-    $uri = $_SERVER['REQUEST_URI'] ?? '';
-    return strpos($uri, '/wp-json/sfs/v1') !== false;
+function sfs_allowed_origins(): array {
+    return [
+        'https://smartfashionstores.in',
+        'http://localhost:5173',
+    ];
+}
+
+function sfs_is_sfs_route_obj($request): bool {
+    return $request instanceof WP_REST_Request && strpos($request->get_route(), '/sfs/v1') === 0;
+}
+
+function sfs_is_strict_customer($user): bool {
+    if (!$user instanceof WP_User || !$user->exists()) {
+        return false;
+    }
+    $roles = (array) $user->roles;
+    $privileged = ['administrator', 'shop_manager', 'editor', 'author'];
+    if (array_intersect($roles, $privileged)) {
+        return false;
+    }
+    return in_array('customer', $roles, true);
 }
 
 function sfs_rate_limit(string $action, int $max_attempts = 5, int $window_seconds = 900) {
@@ -42,22 +60,30 @@ function sfs_validate_strong_password(string $password): bool {
 }
 
 add_action('rest_api_init', function () {
+    // Reject unauthorized origins before any route callback or DB mutation executes.
+    add_filter('rest_pre_dispatch', function ($result, $server, $request) {
+        if (!sfs_is_sfs_route_obj($request)) {
+            return $result;
+        }
+        $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+        if ($origin && !in_array($origin, sfs_allowed_origins(), true)) {
+            return new WP_Error('forbidden_origin', 'Origin not allowed.', ['status' => 403]);
+        }
+        return $result;
+    }, 10, 3);
+
+    // Apply route-scoped CORS and private no-store cache headers on response only.
     add_filter('rest_pre_serve_request', function ($served, $result, $request) {
-        if (!sfs_is_sfs_route()) {
+        if (!sfs_is_sfs_route_obj($request)) {
             return $served;
         }
-
-        $allowed_origins = [
-            'https://smartfashionstores.in',
-            'http://localhost:5173',
-        ];
         $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-
         if (!headers_sent()) {
+            header_remove('Access-Control-Allow-Origin');
+            header_remove('Access-Control-Allow-Credentials');
             header('Cache-Control: private, no-store, no-cache, must-revalidate');
             header('Pragma: no-cache');
-            if ($origin && in_array($origin, $allowed_origins, true)) {
-                header_remove('Access-Control-Allow-Origin');
+            if ($origin && in_array($origin, sfs_allowed_origins(), true)) {
                 header('Access-Control-Allow-Origin: ' . $origin);
                 header('Vary: Origin');
                 header('Access-Control-Allow-Credentials: true');
@@ -65,30 +91,11 @@ add_action('rest_api_init', function () {
                 header('Access-Control-Allow-Headers: Content-Type, X-WP-Nonce');
             }
         }
-
-        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
-            if ($origin && !in_array($origin, $allowed_origins, true)) {
-                status_header(403);
-                return true;
-            }
-            status_header(200);
-            return true;
-        }
-
-        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $origin && !in_array($origin, $allowed_origins, true)) {
-            status_header(403);
-            return true;
-        }
-
         return $served;
     }, 20, 3);
 
     $require_customer = function () {
-        if (!is_user_logged_in()) {
-            return false;
-        }
-        $user = wp_get_current_user();
-        return in_array('customer', (array) $user->roles, true);
+        return is_user_logged_in() && sfs_is_strict_customer(wp_get_current_user());
     };
 
     $require_customer_csrf = function (WP_REST_Request $req) use ($require_customer) {
@@ -103,7 +110,6 @@ add_action('rest_api_init', function () {
             if (is_wp_error($rl)) {
                 return $rl;
             }
-
             $email = sanitize_email((string) $req->get_param('email'));
             $password = (string) $req->get_param('password');
             $full_name = sanitize_text_field((string) $req->get_param('fullName'));
@@ -147,13 +153,12 @@ add_action('rest_api_init', function () {
             if (is_wp_error($rl)) {
                 return $rl;
             }
-
             $email = sanitize_text_field((string) $req->get_param('identifier'));
             $password = (string) $req->get_param('password');
             $remember = (bool) $req->get_param('rememberMe');
 
             $user = wp_authenticate($email, $password);
-            if (is_wp_error($user) || !in_array('customer', (array) $user->roles, true)) {
+            if (!sfs_is_strict_customer($user)) {
                 return new WP_Error('invalid_credentials', 'Invalid email or password.', ['status' => 401]);
             }
 
@@ -192,12 +197,45 @@ add_action('rest_api_init', function () {
             }
             $email = sanitize_email((string) $req->get_param('email'));
             if (is_email($email)) {
-                retrieve_password($email);
+                $user = get_user_by('email', $email);
+                if (sfs_is_strict_customer($user)) {
+                    add_filter('retrieve_password_message', function ($message, $key, $user_login) {
+                        $reset_url = 'https://smartfashionstores.in/forgot-password?key=' . rawurlencode($key) . '&login=' . rawurlencode($user_login);
+                        return "Reset your Smart Fashion Stores password:\n\n" . $reset_url . "\n";
+                    }, 10, 3);
+                    retrieve_password($email);
+                }
             }
             return rest_ensure_response([
                 'success' => true,
                 'message' => 'If an account exists for that email, a password reset link has been sent.',
             ]);
+        },
+    ]);
+
+    register_rest_route('sfs/v1', '/auth/reset-password', [
+        'methods' => 'POST',
+        'permission_callback' => '__return_true',
+        'callback' => function (WP_REST_Request $req) {
+            $rl = sfs_rate_limit('reset', 5, 900);
+            if (is_wp_error($rl)) {
+                return $rl;
+            }
+            $key = sanitize_text_field((string) $req->get_param('key'));
+            $login = sanitize_text_field((string) $req->get_param('login'));
+            $next = (string) $req->get_param('newPassword');
+            if (!sfs_validate_strong_password($next)) {
+                return new WP_Error('weak_password', 'New password must be 8+ chars with letters and numbers.', ['status' => 400]);
+            }
+            $user = check_password_reset_key($key, $login);
+            if (is_wp_error($user) || !sfs_is_strict_customer($user)) {
+                return new WP_Error('invalid_reset_key', 'Invalid or expired password reset link.', ['status' => 400]);
+            }
+            reset_password($user, $next);
+            if (class_exists('WP_Session_Tokens')) {
+                WP_Session_Tokens::get_instance($user->ID)->destroy_all();
+            }
+            return rest_ensure_response(['success' => true]);
         },
     ]);
 
@@ -267,58 +305,35 @@ add_action('rest_api_init', function () {
         },
     ]);
 
-    register_rest_route('sfs/v1', '/auth/reset-password', [
-        'methods' => 'POST',
-        'permission_callback' => '__return_true',
-        'callback' => function (WP_REST_Request $req) {
-            $rl = sfs_rate_limit('reset', 5, 900);
-            if (is_wp_error($rl)) {
-                return $rl;
-            }
-            $key = sanitize_text_field((string) $req->get_param('key'));
-            $login = sanitize_text_field((string) $req->get_param('login'));
-            $next = (string) $req->get_param('newPassword');
-            if (!sfs_validate_strong_password($next)) {
-                return new WP_Error('weak_password', 'New password must be 8+ chars with letters and numbers.', ['status' => 400]);
-            }
-            $user = check_password_reset_key($key, $login);
-            if (is_wp_error($user)) {
-                return new WP_Error('invalid_reset_key', 'Invalid or expired password reset link.', ['status' => 400]);
-            }
-            reset_password($user, $next);
-            return rest_ensure_response(['success' => true]);
-        },
-    ]);
-
     register_rest_route('sfs/v1', '/account/addresses', [
         [
             'methods' => 'GET',
             'permission_callback' => $require_customer,
             'callback' => function () {
-                $uid = get_current_user_id();
-                $fields = ['first_name', 'last_name', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country', 'phone'];
-                $billing = [];
-                $shipping = [];
-                foreach ($fields as $f) {
-                    $billing[$f] = (string) get_user_meta($uid, 'billing_' . $f, true);
-                    $shipping[$f] = (string) get_user_meta($uid, 'shipping_' . $f, true);
-                }
-                return rest_ensure_response(['billing' => $billing, 'shipping' => $shipping]);
+                $customer = new WC_Customer(get_current_user_id());
+                return rest_ensure_response([
+                    'billing' => $customer->get_billing(),
+                    'shipping' => $customer->get_shipping(),
+                ]);
             },
         ],
         [
             'methods' => 'POST',
             'permission_callback' => $require_customer_csrf,
             'callback' => function (WP_REST_Request $req) {
-                $uid = get_current_user_id();
+                $customer = new WC_Customer(get_current_user_id());
                 $type = $req->get_param('type') === 'shipping' ? 'shipping' : 'billing';
                 $addr = (array) $req->get_param('address');
                 $allowed = ['first_name', 'last_name', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country', 'phone'];
                 foreach ($allowed as $f) {
                     if (isset($addr[$f])) {
-                        update_user_meta($uid, $type . '_' . $f, sanitize_text_field((string) $addr[$f]));
+                        $setter = "set_{$type}_{$f}";
+                        if (method_exists($customer, $setter)) {
+                            $customer->$setter(sanitize_text_field((string) $addr[$f]));
+                        }
                     }
                 }
+                $customer->save();
                 return rest_ensure_response(['success' => true]);
             },
         ],
@@ -338,7 +353,6 @@ add_action('rest_api_init', function () {
                 'orderby' => 'date',
                 'order' => 'DESC',
             ]);
-
             $orders = array_map(function ($order) {
                 return [
                     'orderId' => (string) $order->get_id(),
@@ -348,7 +362,6 @@ add_action('rest_api_init', function () {
                     'paymentMethod' => $order->get_payment_method_title(),
                 ];
             }, $query->orders);
-
             return rest_ensure_response([
                 'orders' => $orders,
                 'total' => (int) $query->total,
@@ -372,7 +385,6 @@ add_action('rest_api_init', function () {
                     'total' => (float) $item->get_total(),
                 ];
             }, array_values($order->get_items()));
-
             return rest_ensure_response([
                 'orderId' => (string) $order->get_id(),
                 'createdAt' => $order->get_date_created() ? $order->get_date_created()->date('c') : '',
