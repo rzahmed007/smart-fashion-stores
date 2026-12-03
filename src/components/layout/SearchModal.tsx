@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Search, X, ArrowRight } from 'lucide-react';
 import { useUIStore } from '@/store/useUIStore';
-import { catalogService } from '@/services/catalogService';
+import { useCatalogStore } from '@/store/useCatalogStore';
 import { formatPrice } from '@/utils/format';
 
 const QUICK_SEARCH_TERMS = [
@@ -20,7 +20,7 @@ export function SearchModal() {
   const { isSearchOpen, closeSearch } = useUIStore();
   const [query, setQuery] = useState('');
 
-  const allProducts = useMemo(() => catalogService.getAllProducts(), []);
+  const allProducts = useCatalogStore((s) => s.products);
 
   const matches = useMemo(() => {
     const trimmed = query.trim().toLowerCase();

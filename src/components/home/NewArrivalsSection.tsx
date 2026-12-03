@@ -1,10 +1,19 @@
 import { useMemo } from 'react';
-import { catalogService } from '@/services/catalogService';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { ProductGrid } from '@/components/product/ProductGrid';
+import { CatalogEmptyState, CatalogErrorState, ProductGridSkeleton } from '@/components/ui/CatalogStates';
+import { useCatalogStore } from '@/store/useCatalogStore';
 
 export function NewArrivalsSection() {
-  const newArrivals = useMemo(() => catalogService.getNewArrivals(4), []);
+  const products = useCatalogStore((s) => s.products);
+  const isLoading = useCatalogStore((s) => s.isLoading);
+  const error = useCatalogStore((s) => s.error);
+  const fetchCatalog = useCatalogStore((s) => s.fetchCatalog);
+
+  const newArrivals = useMemo(
+    () => products.filter((p) => p.isNewArrival).slice(0, 4),
+    [products]
+  );
 
   return (
     <section className="py-12 sm:py-16 lg:py-20 bg-ivory">
@@ -17,7 +26,15 @@ export function NewArrivalsSection() {
           actionTo="/new-arrivals"
         />
 
-        <ProductGrid products={newArrivals} />
+        {isLoading && products.length === 0 ? (
+          <ProductGridSkeleton count={4} />
+        ) : error && products.length === 0 ? (
+          <CatalogErrorState message={error} onRetry={() => void fetchCatalog(true)} />
+        ) : newArrivals.length === 0 ? (
+          <CatalogEmptyState title="No new arrivals yet" description="Check back soon for fresh additions." />
+        ) : (
+          <ProductGrid products={newArrivals} />
+        )}
       </div>
     </section>
   );

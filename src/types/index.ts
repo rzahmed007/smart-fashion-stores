@@ -1,14 +1,8 @@
-export type ProductSize = 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL' | 'Free Size';
+export type ProductSize = 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL' | '3XL' | 'Free Size';
 
 export type OccasionType = 'Daily Wear' | 'Festive Wear' | 'Party Wear' | 'Wedding Wear';
 
-export type CategorySlug =
-  | 'salwar-suits'
-  | 'kurtis'
-  | 'ready-to-wear'
-  | 'unstitched'
-  | 'smart-collection'
-  | 'festive-wear';
+export type CategorySlug = string;
 
 export interface ColorVariant {
   name: string;

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Search, SlidersHorizontal, X } from 'lucide-react';
+import { useCatalogStore } from '@/store/useCatalogStore';
 import { catalogService, type SortOption } from '@/services/catalogService';
 import { Breadcrumb, type BreadcrumbItem } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
@@ -40,17 +41,9 @@ export default function ShopPage({ mode }: ShopPageProps) {
   const { slug } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setIsLoading(true);
-    setLoadError(null);
-    const timer = window.setTimeout(() => {
-      setIsLoading(false);
-    }, 120);
-    return () => window.clearTimeout(timer);
-  }, [mode, slug]);
+  const storeProducts = useCatalogStore((s) => s.products);
+  const isLoading = useCatalogStore((s) => s.isLoading) && storeProducts.length === 0;
+  const loadError = useCatalogStore((s) => s.error);
 
   const categoryInfo =
     mode === 'category' && slug ? catalogService.getCategoryBySlug(slug) : undefined;

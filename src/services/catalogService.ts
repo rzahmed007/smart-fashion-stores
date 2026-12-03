@@ -1,4 +1,5 @@
-import { CATEGORIES, COLLECTIONS, PRODUCTS } from '@/data/catalog';
+import { COLLECTIONS } from '@/data/catalog';
+import { useCatalogStore } from '@/store/useCatalogStore';
 import type { CategorySlug, OccasionType, Product, ProductSize } from '@/types';
 
 export type SortOption =
@@ -28,46 +29,50 @@ const FABRIC_FAMILIES = ['Chanderi', 'Cotton', 'Silk', 'Linen', 'Banarasi', 'Vel
 
 export const catalogService = {
   getAllProducts(): Product[] {
-    return PRODUCTS;
+    return useCatalogStore.getState().products;
   },
 
   getNewArrivals(limit = 4): Product[] {
-    return PRODUCTS.filter((p) => p.isNewArrival).slice(0, limit);
+    const products = useCatalogStore.getState().products;
+    return products.filter((p) => p.isNewArrival).slice(0, limit);
   },
 
   getBestSellers(limit = 4): Product[] {
-    return PRODUCTS.filter((p) => p.isBestSeller).slice(0, limit);
+    const products = useCatalogStore.getState().products;
+    return products.filter((p) => p.isBestSeller).slice(0, limit);
   },
 
   getProductsByCategory(slug: CategorySlug): Product[] {
-    return PRODUCTS.filter((p) => p.categorySlug === slug);
+    return useCatalogStore.getState().products.filter((p) => p.categorySlug === slug);
   },
 
   getProductBySlug(slug: string): Product | undefined {
-    return PRODUCTS.find((p) => p.slug === slug);
+    return useCatalogStore.getState().products.find((p) => p.slug === slug);
   },
 
   getProductsByIds(ids: string[]): Product[] {
-    const map = new Map(PRODUCTS.map((p) => [p.id, p]));
+    const products = useCatalogStore.getState().products;
+    const map = new Map(products.map((p) => [p.id, p]));
     return ids.map((id) => map.get(id)).filter((p): p is Product => Boolean(p));
   },
 
   getRelatedProducts(product: Product, limit = 4): Product[] {
-    const sameCategory = PRODUCTS.filter(
+    const products = useCatalogStore.getState().products;
+    const sameCategory = products.filter(
       (p) => p.id !== product.id && p.categorySlug === product.categorySlug
     );
-    const others = PRODUCTS.filter(
+    const others = products.filter(
       (p) => p.id !== product.id && p.categorySlug !== product.categorySlug
     );
     return [...sameCategory, ...others].slice(0, limit);
   },
 
   getCategories() {
-    return CATEGORIES;
+    return useCatalogStore.getState().categories;
   },
 
   getCategoryBySlug(slug: string) {
-    return CATEGORIES.find((c) => c.slug === slug);
+    return useCatalogStore.getState().categories.find((c) => c.slug === slug);
   },
 
   getCollections() {
@@ -79,10 +84,12 @@ export const catalogService = {
   },
 
   getFilterFacets() {
+    const products = useCatalogStore.getState().products;
+    const categories = useCatalogStore.getState().categories;
     const colorMap = new Map<string, string>();
     const sizeSet = new Set<ProductSize>();
 
-    for (const p of PRODUCTS) {
+    for (const p of products) {
       for (const c of p.colors) {
         if (!colorMap.has(c.name)) colorMap.set(c.name, c.hex);
       }
@@ -91,9 +98,9 @@ export const catalogService = {
       }
     }
 
-    const orderedSizes: ProductSize[] = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size'];
+    const orderedSizes: ProductSize[] = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'Free Size'];
     return {
-      categories: CATEGORIES,
+      categories,
       collections: COLLECTIONS,
       colors: Array.from(colorMap.entries()).map(([name, hex]) => ({ name, hex })),
       sizes: orderedSizes.filter((s) => sizeSet.has(s)),
@@ -103,7 +110,7 @@ export const catalogService = {
   },
 
   filterProducts(criteria: ProductFilterCriteria): Product[] {
-    let result = [...PRODUCTS];
+    let result = [...useCatalogStore.getState().products];
 
     if (criteria.newArrivalsOnly) {
       result = result.filter((p) => p.isNewArrival);
