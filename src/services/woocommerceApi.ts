@@ -2,15 +2,42 @@ import {
   WCApiError,
   type WCPaginatedResponse,
   type WCProductsQueryParams,
+  type WCStoreAddress,
+  type WCStoreCart,
   type WCStoreCategory,
+  type WCStoreCheckoutPayload,
+  type WCStoreCheckoutResponse,
   type WCStoreProduct,
 } from '@/types/woocommerce';
 
 const BASE_URL = (
-  import.meta.env.VITE_WC_STORE_URL || 'https://s.smartfashionstores.in/wp-json/wc/store/v1'
+  import.meta.env?.VITE_WC_STORE_URL || 'https://s.smartfashionstores.in/wp-json/wc/store/v1'
 ).replace(/\/+$/, '');
 
 const DEFAULT_TIMEOUT_MS = 15000;
+const CART_TOKEN_KEY = 'sfs_wc_cart_token';
+const STORE_NONCE_KEY = 'sfs_wc_store_nonce';
+
+function getStoredHeader(key: string): string | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+function setStoredHeader(key: string, value: string | null): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (value) {
+      localStorage.setItem(key, value);
+    } else {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function buildQueryString(params: Record<string, unknown>): string {
   const searchParams = new URLSearchParams();
@@ -30,7 +57,13 @@ function buildQueryString(params: Record<string, unknown>): string {
 
 async function request<T>(
   endpoint: string,
-  options?: { signal?: AbortSignal; timeoutMs?: number }
+  options?: {
+    method?: 'GET' | 'POST';
+    body?: unknown;
+    withCartSession?: boolean;
+    signal?: AbortSignal;
+    timeoutMs?: number;
+  }
 ): Promise<{ data: T; headers: Headers }> {
   const controller = new AbortController();
   const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -45,15 +78,37 @@ async function request<T>(
     externalSignal.addEventListener('abort', () => controller.abort(), { once: true });
   }
 
+  const method = options?.method ?? 'GET';
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+  };
+
+  if (options?.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  if (options?.withCartSession) {
+    const cartToken = getStoredHeader(CART_TOKEN_KEY);
+    const nonce = getStoredHeader(STORE_NONCE_KEY);
+    if (cartToken) headers['Cart-Token'] = cartToken;
+    if (nonce) headers['Nonce'] = nonce;
+  }
+
   try {
     const response = await fetch(`${BASE_URL}${endpoint}`, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-      },
+      method,
+      headers,
+      body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
       cache: 'no-store',
       signal: controller.signal,
     });
+
+    if (options?.withCartSession) {
+      const nextCartToken = response.headers.get('Cart-Token');
+      const nextNonce = response.headers.get('Nonce') ?? response.headers.get('X-WC-Store-API-Nonce');
+      if (nextCartToken) setStoredHeader(CART_TOKEN_KEY, nextCartToken);
+      if (nextNonce) setStoredHeader(STORE_NONCE_KEY, nextNonce);
+    }
 
     if (!response.ok) {
       let message = `WooCommerce API error (${response.status})`;
@@ -114,6 +169,119 @@ export const woocommerceApi = {
   ): Promise<WCStoreCategory[]> {
     const qs = buildQueryString(params as Record<string, unknown>);
     const { data } = await request<WCStoreCategory[]>(`/products/categories${qs}`, { signal });
+    return data;
+  },
+
+  getCartToken(): string | null {
+    return getStoredHeader(CART_TOKEN_KEY);
+  },
+
+  clearCartSession(): void {
+    setStoredHeader(CART_TOKEN_KEY, null);
+    setStoredHeader(STORE_NONCE_KEY, null);
+  },
+
+  async getCart(signal?: AbortSignal): Promise<WCStoreCart> {
+    const { data } = await request<WCStoreCart>('/cart', {
+      withCartSession: true,
+      signal,
+    });
+    return data;
+  },
+
+  async addToCart(
+    id: number,
+    quantity = 1,
+    variation?: { attribute: string; value: string }[],
+    signal?: AbortSignal
+  ): Promise<WCStoreCart> {
+    const { data } = await request<WCStoreCart>('/cart/add-item', {
+      method: 'POST',
+      body: variation && variation.length > 0 ? { id, quantity, variation } : { id, quantity },
+      withCartSession: true,
+      signal,
+    });
+    return data;
+  },
+
+  async updateCartItem(key: string, quantity: number, signal?: AbortSignal): Promise<WCStoreCart> {
+    const { data } = await request<WCStoreCart>('/cart/update-item', {
+      method: 'POST',
+      body: { key, quantity },
+      withCartSession: true,
+      signal,
+    });
+    return data;
+  },
+
+  async removeCartItem(key: string, signal?: AbortSignal): Promise<WCStoreCart> {
+    const { data } = await request<WCStoreCart>('/cart/remove-item', {
+      method: 'POST',
+      body: { key },
+      withCartSession: true,
+      signal,
+    });
+    return data;
+  },
+
+  async applyCoupon(code: string, signal?: AbortSignal): Promise<WCStoreCart> {
+    const { data } = await request<WCStoreCart>('/cart/apply-coupon', {
+      method: 'POST',
+      body: { code },
+      withCartSession: true,
+      signal,
+    });
+    return data;
+  },
+
+  async removeCoupon(code: string, signal?: AbortSignal): Promise<WCStoreCart> {
+    const { data } = await request<WCStoreCart>('/cart/remove-coupon', {
+      method: 'POST',
+      body: { code },
+      withCartSession: true,
+      signal,
+    });
+    return data;
+  },
+
+  async selectShippingRate(
+    packageId: number,
+    rateId: string,
+    signal?: AbortSignal
+  ): Promise<WCStoreCart> {
+    const { data } = await request<WCStoreCart>('/cart/select-shipping-rate', {
+      method: 'POST',
+      body: { package_id: packageId, rate_id: rateId },
+      withCartSession: true,
+      signal,
+    });
+    return data;
+  },
+
+  async updateCustomer(
+    billing_address: Partial<WCStoreAddress>,
+    shipping_address?: Partial<WCStoreAddress>,
+    signal?: AbortSignal
+  ): Promise<WCStoreCart> {
+    const { data } = await request<WCStoreCart>('/cart/update-customer', {
+      method: 'POST',
+      body: shipping_address ? { billing_address, shipping_address } : { billing_address },
+      withCartSession: true,
+      signal,
+    });
+    return data;
+  },
+
+  async submitCheckout(
+    payload: WCStoreCheckoutPayload,
+    signal?: AbortSignal
+  ): Promise<WCStoreCheckoutResponse> {
+    const { data } = await request<WCStoreCheckoutResponse>('/checkout', {
+      method: 'POST',
+      body: payload,
+      withCartSession: true,
+      signal,
+    });
     return data;
   },
 };

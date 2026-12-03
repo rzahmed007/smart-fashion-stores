@@ -1,18 +1,27 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { CartItem, ColorVariant, OrderSummary, Product, ProductSize } from '@/types';
+import type { WCStoreAddress, WCStoreCart, WCStoreCartItem } from '@/types/woocommerce';
+import { woocommerceApi } from '@/services/woocommerceApi';
+import { decodeHtmlEntities, parseMinorUnitPrice } from '@/services/woocommerceMapper';
 
 interface CartState {
   items: CartItem[];
+  wcCart: WCStoreCart | null;
+  isSyncing: boolean;
+  cartError: string | null;
   buyNowItem: CartItem | null;
   lastOrder: OrderSummary | null;
   recentlyViewedIds: string[];
+
+  syncCart: () => Promise<void>;
+  clearCartError: () => void;
   addItem: (
     product: Product,
     selectedColor: ColorVariant,
     selectedSize: ProductSize,
     quantity?: number
-  ) => void;
+  ) => Promise<void>;
   setBuyNowItem: (
     product: Product,
     selectedColor: ColorVariant,
@@ -20,17 +29,53 @@ interface CartState {
     quantity?: number
   ) => void;
   clearBuyNowItem: () => void;
-  updateQuantity: (itemId: string, quantity: number) => void;
+  updateQuantity: (itemId: string, quantity: number) => Promise<void>;
   updateVariant: (
     itemId: string,
     newColor: ColorVariant,
     newSize: ProductSize,
     maxStock?: number
   ) => void;
-  removeItem: (itemId: string) => void;
+  removeItem: (itemId: string) => Promise<void>;
+  applyCoupon: (code: string) => Promise<void>;
+  removeCoupon: (code: string) => Promise<void>;
+  selectShippingRate: (packageId: number, rateId: string) => Promise<void>;
+  updateCustomer: (
+    billing: Partial<WCStoreAddress>,
+    shipping?: Partial<WCStoreAddress>
+  ) => Promise<void>;
   clearCart: () => void;
   setLastOrder: (order: OrderSummary) => void;
   addRecentlyViewed: (productId: string) => void;
+}
+
+function mapWCItemToCartItem(wcItem: WCStoreCartItem, existing?: CartItem): CartItem {
+  const minorUnit = wcItem.prices?.currency_minor_unit ?? 2;
+  const price = parseMinorUnitPrice(wcItem.prices?.price, minorUnit);
+  const regularPrice = parseMinorUnitPrice(wcItem.prices?.regular_price, minorUnit);
+  const originalPrice = regularPrice > price ? regularPrice : undefined;
+
+  const sizeVar = wcItem.variation?.find((v) => v.attribute.toLowerCase().includes('size'));
+  const colorVar = wcItem.variation?.find(
+    (v) => v.attribute.toLowerCase().includes('color') || v.attribute.toLowerCase().includes('colour')
+  );
+
+  return {
+    id: wcItem.key,
+    productId: String(wcItem.id),
+    slug: existing?.slug ?? wcItem.permalink.split('/').filter(Boolean).pop() ?? String(wcItem.id),
+    name: decodeHtmlEntities(wcItem.name),
+    image: wcItem.images?.[0]?.src || existing?.image || '/images/salwar-suit-emerald.jpg',
+    price,
+    originalPrice,
+    selectedColor: existing?.selectedColor ?? {
+      name: colorVar?.value || 'Signature',
+      hex: '#263F12',
+    },
+    selectedSize: (sizeVar?.value as ProductSize) ?? existing?.selectedSize ?? 'Free Size',
+    quantity: wcItem.quantity,
+    fabric: existing?.fabric ?? 'Artisanal Weave',
+  };
 }
 
 function buildCartItem(
@@ -54,33 +99,80 @@ function buildCartItem(
   };
 }
 
+let inFlightCartRequest = false;
+
 export const useCartStore = create<CartState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       items: [],
+      wcCart: null,
+      isSyncing: false,
+      cartError: null,
       buyNowItem: null,
       lastOrder: null,
       recentlyViewedIds: [],
-      addItem: (product, selectedColor, selectedSize, quantity = 1) => {
-        const sizeInfo = product.sizes.find((s) => s.size === selectedSize);
-        const maxStock = sizeInfo?.stockCount ?? 10;
-        const itemId = `${product.id}__${selectedColor.name}__${selectedSize}`;
 
-        set((state) => {
-          const existing = state.items.find((i) => i.id === itemId);
-          if (existing) {
-            const nextQty = Math.min(maxStock, existing.quantity + quantity);
-            return {
-              items: state.items.map((i) =>
-                i.id === itemId ? { ...i, quantity: nextQty } : i
-              ),
-            };
-          }
-          const clampedQty = Math.min(maxStock, Math.max(1, quantity));
-          const newItem = buildCartItem(product, selectedColor, selectedSize, clampedQty);
-          return { items: [...state.items, newItem] };
-        });
+      clearCartError: () => set({ cartError: null }),
+
+      syncCart: async () => {
+        if (inFlightCartRequest) return;
+        inFlightCartRequest = true;
+        set({ isSyncing: true, cartError: null });
+        try {
+          const wcCart = await woocommerceApi.getCart();
+          const prevItems = get().items;
+          const mapped = wcCart.items.map((wcItem) => {
+            const match = prevItems.find(
+              (p) => p.id === wcItem.key || p.productId === String(wcItem.id)
+            );
+            return mapWCItemToCartItem(wcItem, match);
+          });
+          set({ wcCart, items: mapped, isSyncing: false });
+        } catch (err) {
+          set({
+            isSyncing: false,
+            cartError: err instanceof Error ? err.message : 'Unable to sync cart with WooCommerce.',
+          });
+        } finally {
+          inFlightCartRequest = false;
+        }
       },
+
+      addItem: async (product, selectedColor, selectedSize, quantity = 1) => {
+        const numericId = Number(product.id);
+        if (!Number.isFinite(numericId) || numericId <= 0) {
+          set({ cartError: 'Invalid product ID.' });
+          return;
+        }
+        const safeQty = Math.max(1, Math.floor(quantity));
+        if (inFlightCartRequest) return;
+        inFlightCartRequest = true;
+        set({ isSyncing: true, cartError: null });
+
+        try {
+          const wcCart = await woocommerceApi.addToCart(numericId, safeQty);
+          const prevItems = get().items;
+          const mapped = wcCart.items.map((wcItem) => {
+            const match = prevItems.find((p) => p.id === wcItem.key);
+            if (String(wcItem.id) === product.id && !match) {
+              return mapWCItemToCartItem(wcItem, {
+                ...buildCartItem(product, selectedColor, selectedSize, wcItem.quantity),
+                id: wcItem.key,
+              });
+            }
+            return mapWCItemToCartItem(wcItem, match);
+          });
+          set({ wcCart, items: mapped, isSyncing: false });
+        } catch (err) {
+          set({
+            isSyncing: false,
+            cartError: err instanceof Error ? err.message : 'Unable to add item to cart.',
+          });
+        } finally {
+          inFlightCartRequest = false;
+        }
+      },
+
       setBuyNowItem: (product, selectedColor, selectedSize, quantity = 1) => {
         const sizeInfo = product.sizes.find((s) => s.size === selectedSize);
         const maxStock = sizeInfo?.stockCount ?? 10;
@@ -89,50 +181,50 @@ export const useCartStore = create<CartState>()(
           buyNowItem: buildCartItem(product, selectedColor, selectedSize, clampedQty),
         });
       },
+
       clearBuyNowItem: () => set({ buyNowItem: null }),
-      updateQuantity: (itemId, quantity) => {
+
+      updateQuantity: async (itemId, quantity) => {
         if (quantity <= 0) {
-          set((state) => ({
-            items: state.items.filter((i) => i.id !== itemId),
-          }));
+          await get().removeItem(itemId);
           return;
         }
-        set((state) => ({
-          items: state.items.map((i) => (i.id === itemId ? { ...i, quantity } : i)),
-        }));
+        const safeQty = Math.max(1, Math.floor(quantity));
+        if (inFlightCartRequest) return;
+        inFlightCartRequest = true;
+        set({ isSyncing: true, cartError: null });
+
+        try {
+          const wcCart = await woocommerceApi.updateCartItem(itemId, safeQty);
+          const prevItems = get().items;
+          const mapped = wcCart.items.map((wcItem) => {
+            const match = prevItems.find((p) => p.id === wcItem.key);
+            return mapWCItemToCartItem(wcItem, match);
+          });
+          set({ wcCart, items: mapped, isSyncing: false });
+        } catch (err) {
+          set({
+            isSyncing: false,
+            cartError: err instanceof Error ? err.message : 'Unable to update item quantity.',
+          });
+        } finally {
+          inFlightCartRequest = false;
+        }
       },
+
       updateVariant: (itemId, newColor, newSize, maxStock = 10) => {
         set((state) => {
           const target = state.items.find((i) => i.id === itemId);
           if (!target) return state;
-
-          const nextId = `${target.productId}__${newColor.name}__${newSize}`;
           const nextImage = newColor.image || target.image;
-          const remaining = state.items.filter((i) => i.id !== itemId);
-          const duplicate = remaining.find((i) => i.id === nextId);
-
-          if (duplicate) {
-            return {
-              items: remaining.map((i) =>
-                i.id === nextId
-                  ? {
-                      ...i,
-                      quantity: Math.min(maxStock, i.quantity + target.quantity),
-                    }
-                  : i
-              ),
-            };
-          }
-
           return {
             items: state.items.map((i) =>
               i.id === itemId
                 ? {
                     ...i,
-                    id: nextId,
-                    image: nextImage,
                     selectedColor: newColor,
                     selectedSize: newSize,
+                    image: nextImage,
                     quantity: Math.min(maxStock, i.quantity),
                   }
                 : i
@@ -140,25 +232,119 @@ export const useCartStore = create<CartState>()(
           };
         });
       },
-      removeItem: (itemId) => {
-        set((state) => ({
-          items: state.items.filter((i) => i.id !== itemId),
-        }));
+
+      removeItem: async (itemId) => {
+        if (inFlightCartRequest) return;
+        inFlightCartRequest = true;
+        set({ isSyncing: true, cartError: null });
+
+        try {
+          const wcCart = await woocommerceApi.removeCartItem(itemId);
+          const prevItems = get().items;
+          const mapped = wcCart.items.map((wcItem) => {
+            const match = prevItems.find((p) => p.id === wcItem.key);
+            return mapWCItemToCartItem(wcItem, match);
+          });
+          set({ wcCart, items: mapped, isSyncing: false });
+        } catch (err) {
+          set({
+            isSyncing: false,
+            cartError: err instanceof Error ? err.message : 'Unable to remove item.',
+          });
+        } finally {
+          inFlightCartRequest = false;
+        }
       },
-      clearCart: () => set({ items: [] }),
+
+      applyCoupon: async (code) => {
+        if (inFlightCartRequest) return;
+        inFlightCartRequest = true;
+        set({ isSyncing: true, cartError: null });
+        try {
+          const wcCart = await woocommerceApi.applyCoupon(code.trim());
+          set({ wcCart, isSyncing: false });
+        } catch (err) {
+          set({
+            isSyncing: false,
+            cartError: err instanceof Error ? err.message : 'Invalid or expired coupon.',
+          });
+          throw err;
+        } finally {
+          inFlightCartRequest = false;
+        }
+      },
+
+      removeCoupon: async (code) => {
+        if (inFlightCartRequest) return;
+        inFlightCartRequest = true;
+        set({ isSyncing: true, cartError: null });
+        try {
+          const wcCart = await woocommerceApi.removeCoupon(code);
+          set({ wcCart, isSyncing: false });
+        } catch (err) {
+          set({
+            isSyncing: false,
+            cartError: err instanceof Error ? err.message : 'Unable to remove coupon.',
+          });
+        } finally {
+          inFlightCartRequest = false;
+        }
+      },
+
+      selectShippingRate: async (packageId, rateId) => {
+        if (inFlightCartRequest) return;
+        inFlightCartRequest = true;
+        set({ isSyncing: true, cartError: null });
+        try {
+          const wcCart = await woocommerceApi.selectShippingRate(packageId, rateId);
+          set({ wcCart, isSyncing: false });
+        } catch (err) {
+          set({
+            isSyncing: false,
+            cartError: err instanceof Error ? err.message : 'Unable to update shipping method.',
+          });
+        } finally {
+          inFlightCartRequest = false;
+        }
+      },
+
+      updateCustomer: async (billing, shipping) => {
+        if (inFlightCartRequest) return;
+        inFlightCartRequest = true;
+        set({ isSyncing: true, cartError: null });
+        try {
+          const wcCart = await woocommerceApi.updateCustomer(billing, shipping);
+          set({ wcCart, isSyncing: false });
+        } catch (err) {
+          set({
+            isSyncing: false,
+            cartError: err instanceof Error ? err.message : 'Unable to update customer address.',
+          });
+        } finally {
+          inFlightCartRequest = false;
+        }
+      },
+
+      clearCart: () => {
+        woocommerceApi.clearCartSession();
+        set({ items: [], wcCart: null, cartError: null });
+      },
+
       setLastOrder: (order) => set({ lastOrder: order }),
-      addRecentlyViewed: (productId) => {
+
+      addRecentlyViewed: (productId) =>
         set((state) => {
-          const next = [
-            productId,
-            ...state.recentlyViewedIds.filter((id) => id !== productId),
-          ].slice(0, 8);
-          return { recentlyViewedIds: next };
-        });
-      },
+          const filtered = state.recentlyViewedIds.filter((id) => id !== productId);
+          return { recentlyViewedIds: [productId, ...filtered].slice(0, 8) };
+        }),
     }),
     {
-      name: 'sfs-cart-storage',
+      name: 'smart-fashion-cart',
+      partialize: (state) => ({
+        items: state.items,
+        lastOrder: state.lastOrder,
+        recentlyViewedIds: state.recentlyViewedIds,
+      }),
     }
   )
 );

@@ -39,15 +39,14 @@ export default function OrderSuccessPage() {
               <CheckCircle2 className="w-7 h-7" />
             </div>
             <p className="font-sans text-xs font-medium uppercase tracking-[0.2em] text-brand-secondary">
-              Simulated Demo Order Confirmed
+              Order Confirmed
             </p>
             <h1 className="mt-2 font-serif text-[32px] sm:text-[42px] font-medium leading-[1.1] text-ink">
               Thank You, {order.customer.fullName}
             </h1>
             <p className="mt-2.5 font-sans text-sm text-ink-secondary">
-              Your demonstration order has been recorded locally with ID{' '}
-              <span className="font-semibold text-ink">{order.orderId}</span>. No real payment or
-              shipment has been initiated.
+              Your order has been placed with WooCommerce Order ID{' '}
+              <span className="font-semibold text-ink">#{order.orderId}</span>.
             </p>
           </div>
 

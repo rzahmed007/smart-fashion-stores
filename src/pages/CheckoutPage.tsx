@@ -3,6 +3,9 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Info, ShieldCheck, Truck } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
 import { useCustomerStore } from '@/store/useCustomerStore';
+import { woocommerceApi } from '@/services/woocommerceApi';
+import { parseMinorUnitPrice } from '@/services/woocommerceMapper';
+import { paymentService } from '@/services/paymentService';
 import type { OrderSummary } from '@/types';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
@@ -32,12 +35,15 @@ export default function CheckoutPage() {
 
   const {
     items: cartItems,
+    wcCart,
     buyNowItem,
+    applyCoupon,
     clearCart,
     clearBuyNowItem,
     setLastOrder,
   } = useCartStore();
   const addCustomerOrder = useCustomerStore((s) => s.addOrder);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const checkoutItems = isBuyNowMode && buyNowItem ? [buyNowItem] : cartItems;
 
@@ -67,50 +73,47 @@ export default function CheckoutPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittedRef = useRef(false);
 
-  const subtotal = checkoutItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const minorUnit = wcCart?.totals?.currency_minor_unit ?? 2;
+  const subtotal = wcCart?.totals
+    ? parseMinorUnitPrice(wcCart.totals.total_items, minorUnit)
+    : checkoutItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const mrpTotal = checkoutItems.reduce(
     (sum, item) => sum + (item.originalPrice ?? item.price) * item.quantity,
     0
   );
   const catalogDiscount = Math.max(0, mrpTotal - subtotal);
 
-  const couponDiscount =
-    appliedCoupon === 'SMART10'
-      ? Math.round(subtotal * 0.1)
-      : appliedCoupon === 'FESTIVE500' && subtotal >= 4000
-        ? 500
-        : 0;
+  const couponDiscount = wcCart?.totals
+    ? parseMinorUnitPrice(wcCart.totals.total_discount, minorUnit)
+    : 0;
 
-  const shippingFee =
-    deliveryOption === 'express'
+  const shippingFee = wcCart?.totals
+    ? parseMinorUnitPrice(wcCart.totals.total_shipping, minorUnit)
+    : deliveryOption === 'express'
       ? 299
       : subtotal >= FREE_SHIPPING_THRESHOLD
         ? 0
         : 150;
 
-  const total = Math.max(0, subtotal - couponDiscount + shippingFee);
+  const total = wcCart?.totals
+    ? parseMinorUnitPrice(wcCart.totals.total_price, minorUnit)
+    : Math.max(0, subtotal - couponDiscount + shippingFee);
 
-  const handleApplyCoupon = () => {
-    const code = couponInput.trim().toUpperCase();
+  const availablePayments = paymentService.getAvailableMethods(wcCart?.payment_methods ?? ['cod']);
+
+  const handleApplyCoupon = async () => {
+    const code = couponInput.trim();
     if (!code) {
-      setCouponMessage('Enter SMART10 (10% off) or FESTIVE500 (₹500 off above ₹4,000).');
+      setCouponMessage('Please enter a coupon code.');
       return;
     }
-    if (code === 'SMART10') {
-      setAppliedCoupon('SMART10');
-      setCouponMessage('Demo code SMART10 applied for 10% off.');
-      return;
+    try {
+      await applyCoupon(code);
+      setAppliedCoupon(code.toUpperCase());
+      setCouponMessage(`Coupon ${code.toUpperCase()} applied.`);
+    } catch (err) {
+      setCouponMessage(err instanceof Error ? err.message : 'Invalid or expired coupon.');
     }
-    if (code === 'FESTIVE500') {
-      if (subtotal < 4000) {
-        setCouponMessage('FESTIVE500 requires a subtotal of ₹4,000 or more.');
-        return;
-      }
-      setAppliedCoupon('FESTIVE500');
-      setCouponMessage('Demo code FESTIVE500 applied for ₹500 off.');
-      return;
-    }
-    setCouponMessage('Invalid promo code. Try SMART10 or FESTIVE500.');
   };
 
   const validate = (): FormErrors => {
@@ -146,7 +149,7 @@ export default function CheckoutPage() {
     return next;
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (submittedRef.current || isSubmitting || checkoutItems.length === 0) return;
 
@@ -154,54 +157,102 @@ export default function CheckoutPage() {
     setErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0) return;
 
-    submittedRef.current = true;
-    setIsSubmitting(true);
-
-    const orderId = `SFS-DEMO-${Math.floor(100000 + Math.random() * 900000)}`;
-    const order: OrderSummary = {
-      orderId,
-      createdAt: new Date().toISOString(),
-      items: checkoutItems,
-      subtotal,
-      discount: catalogDiscount,
-      couponDiscount,
-      couponCode: appliedCoupon ?? undefined,
-      shipping: shippingFee,
-      total,
-      paymentMethod,
-      deliveryOption,
-      customer: {
-        fullName: fullName.trim(),
-        email: email.trim(),
-        phone: phone.replace(/\D/g, ''),
-      },
-      shippingAddress: {
-        line1: line1.trim(),
-        line2: line2.trim() || undefined,
-        city: city.trim(),
-        state: stateName.trim(),
-        pincode: pincode.replace(/\D/g, ''),
-      },
-      notes: notes.trim() || undefined,
-      mode: isBuyNowMode && buyNowItem ? 'buy-now' : 'cart',
-      status: 'Confirmed',
-      estimatedDeliveryLabel:
-        deliveryOption === 'express'
-          ? 'Simulated Estimate: 1–2 Business Days'
-          : 'Simulated Estimate: 3–5 Business Days',
-      isDemo: true,
-    };
-
-    setLastOrder(order);
-    addCustomerOrder(order);
-
-    if (isBuyNowMode && buyNowItem) {
-      clearBuyNowItem();
-    } else {
-      clearCart();
+    if (availablePayments.length === 0) {
+      setSubmitError('No payment methods are currently enabled in WooCommerce.');
+      return;
     }
 
-    navigate('/order-success', { state: { order }, replace: true });
+    submittedRef.current = true;
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    const nameParts = fullName.trim().split(/\s+/);
+    const firstName = nameParts[0] || fullName.trim();
+    const lastName = nameParts.slice(1).join(' ') || '-';
+
+    const shippingAddressPayload = {
+      first_name: firstName,
+      last_name: lastName,
+      address_1: line1.trim(),
+      address_2: line2.trim(),
+      city: city.trim(),
+      state: stateName.trim(),
+      postcode: pincode.replace(/\D/g, ''),
+      country: 'IN',
+      phone: phone.replace(/\D/g, ''),
+    };
+
+    const billingAddressPayload = sameAsShipping
+      ? { ...shippingAddressPayload, email: email.trim() }
+      : {
+          first_name: firstName,
+          last_name: lastName,
+          address_1: billingLine1.trim(),
+          address_2: '',
+          city: billingCity.trim(),
+          state: stateName.trim(),
+          postcode: billingPincode.replace(/\D/g, ''),
+          country: 'IN',
+          email: email.trim(),
+          phone: phone.replace(/\D/g, ''),
+        };
+
+    try {
+      const wcResponse = await woocommerceApi.submitCheckout({
+        billing_address: billingAddressPayload,
+        shipping_address: shippingAddressPayload,
+        customer_note: notes.trim() || undefined,
+        payment_method: 'cod',
+      });
+
+      const order: OrderSummary = {
+        orderId: String(wcResponse.order_id),
+        createdAt: new Date().toISOString(),
+        items: checkoutItems,
+        subtotal,
+        discount: catalogDiscount,
+        couponDiscount,
+        couponCode: appliedCoupon ?? undefined,
+        shipping: shippingFee,
+        total,
+        paymentMethod: 'cod',
+        deliveryOption,
+        customer: {
+          fullName: fullName.trim(),
+          email: email.trim(),
+          phone: phone.replace(/\D/g, ''),
+        },
+        shippingAddress: {
+          line1: line1.trim(),
+          line2: line2.trim() || undefined,
+          city: city.trim(),
+          state: stateName.trim(),
+          pincode: pincode.replace(/\D/g, ''),
+        },
+        notes: notes.trim() || undefined,
+        mode: isBuyNowMode && buyNowItem ? 'buy-now' : 'cart',
+        status: 'Order Placed',
+        estimatedDeliveryLabel: '3–5 Business Days',
+        isDemo: false,
+      };
+
+      setLastOrder(order);
+      addCustomerOrder(order);
+
+      if (isBuyNowMode && buyNowItem) {
+        clearBuyNowItem();
+      } else {
+        clearCart();
+      }
+
+      navigate('/order-success', { replace: true, state: { order } });
+    } catch (err) {
+      submittedRef.current = false;
+      setIsSubmitting(false);
+      setSubmitError(
+        err instanceof Error ? err.message : 'Unable to place order. Please try again.'
+      );
+    }
   };
 
   if (checkoutItems.length === 0) {
@@ -604,6 +655,11 @@ export default function CheckoutPage() {
 
           {/* Order Summary Sidebar */}
           <div className="lg:col-span-4">
+            {submitError && (
+              <div className="mb-4 rounded-[4px] border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-800">
+                {submitError}
+              </div>
+            )}
             <CheckoutOrderSummary
               items={checkoutItems}
               subtotal={subtotal}

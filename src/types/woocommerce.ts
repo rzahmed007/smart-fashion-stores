@@ -149,3 +149,143 @@ export class WCApiError extends Error {
     this.code = code;
   }
 }
+
+export interface WCStoreCartItemTotals {
+  line_subtotal: string;
+  line_subtotal_tax: string;
+  line_total: string;
+  line_total_tax: string;
+  currency_code: string;
+  currency_symbol: string;
+  currency_minor_unit: number;
+}
+
+export interface WCStoreCartItem {
+  key: string;
+  id: number;
+  quantity: number;
+  quantity_limits: {
+    minimum: number;
+    maximum: number;
+    multiple_of: number;
+    editable: boolean;
+  };
+  name: string;
+  short_description: string;
+  description: string;
+  sku: string;
+  low_stock_remaining: number | null;
+  backorders_allowed: boolean;
+  show_backorder_badge: boolean;
+  sold_individually: boolean;
+  permalink: string;
+  images: WCStoreImage[];
+  variation: { attribute: string; value: string }[];
+  prices: WCStorePrice;
+  totals: WCStoreCartItemTotals;
+}
+
+export interface WCStoreCartCoupon {
+  code: string;
+  discount_type: string;
+  totals: {
+    total_discount: string;
+    total_discount_tax: string;
+    currency_minor_unit: number;
+  };
+}
+
+export interface WCStoreShippingRate {
+  rate_id: string;
+  name: string;
+  description: string;
+  delivery_time: string;
+  price: string;
+  taxes: string;
+  instance_id: number;
+  method_id: string;
+  meta_data: { key: string; value: string }[];
+  selected: boolean;
+  currency_code: string;
+  currency_symbol: string;
+  currency_minor_unit: number;
+}
+
+export interface WCStoreShippingPackage {
+  package_id: number;
+  name: string;
+  destination: WCStoreAddress;
+  items: { key: string; name: string; quantity: number }[];
+  shipping_rates: WCStoreShippingRate[];
+}
+
+export interface WCStoreCartTotals {
+  total_items: string;
+  total_items_tax: string;
+  total_fees: string;
+  total_fees_tax: string;
+  total_discount: string;
+  total_discount_tax: string;
+  total_shipping: string;
+  total_shipping_tax: string;
+  total_price: string;
+  total_tax: string;
+  currency_code: string;
+  currency_symbol: string;
+  currency_minor_unit: number;
+}
+
+export interface WCStoreAddress {
+  first_name: string;
+  last_name: string;
+  company?: string;
+  address_1: string;
+  address_2?: string;
+  city: string;
+  state: string;
+  postcode: string;
+  country: string;
+  email?: string;
+  phone?: string;
+}
+
+export interface WCStoreCart {
+  coupons: WCStoreCartCoupon[];
+  shipping_rates: WCStoreShippingPackage[];
+  shipping_address: WCStoreAddress;
+  billing_address: WCStoreAddress;
+  items: WCStoreCartItem[];
+  items_count: number;
+  items_weight: number;
+  cross_sells: WCStoreProduct[];
+  needs_payment: boolean;
+  needs_shipping: boolean;
+  has_calculated_shipping: boolean;
+  totals: WCStoreCartTotals;
+  payment_methods: string[];
+  errors: { code: string; message: string }[];
+}
+
+export interface WCStoreCheckoutPayload {
+  billing_address: WCStoreAddress;
+  shipping_address: WCStoreAddress;
+  customer_note?: string;
+  payment_method: string;
+  payment_data?: { key: string; value: string }[];
+}
+
+export interface WCStoreCheckoutResponse {
+  order_id: number;
+  status: string;
+  order_key: string;
+  customer_note: string;
+  customer_id: number;
+  billing_address: WCStoreAddress;
+  shipping_address: WCStoreAddress;
+  payment_method: string;
+  payment_result: {
+    payment_status: 'success' | 'failure' | 'pending' | 'error';
+    payment_details: { key: string; value: string }[];
+    redirect_url: string;
+  };
+}
