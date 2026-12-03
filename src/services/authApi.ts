@@ -26,9 +26,15 @@ export interface CustomerOrderSummary {
   paymentMethod: string;
 }
 
+export interface SessionBootstrapResponse {
+  authenticated: boolean;
+  user: AuthUser | null;
+  nonce: string | null;
+}
+
 async function authRequest<T>(
   endpoint: string,
-  options: { method?: 'GET' | 'POST'; body?: unknown } = {}
+  options: { method?: 'GET' | 'POST'; body?: unknown; retryOnNonce?: boolean } = {}
 ): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -58,6 +64,12 @@ async function authRequest<T>(
     } catch {
       // ignore
     }
+    if (code === 'rest_cookie_invalid_nonce' && options.retryOnNonce !== false) {
+      const refreshed = await authApi.bootstrapSession();
+      if (refreshed.authenticated && refreshed.nonce) {
+        return authRequest<T>(endpoint, { ...options, retryOnNonce: false });
+      }
+    }
     throw new WCApiError(message, response.status, code);
   }
 
@@ -72,6 +84,12 @@ async function authRequest<T>(
 }
 
 export const authApi = {
+  async bootstrapSession(): Promise<SessionBootstrapResponse> {
+    const res = await authRequest<SessionBootstrapResponse>('/auth/session', { retryOnNonce: false });
+    memoryNonce = res.authenticated && res.nonce ? res.nonce : null;
+    return res;
+  },
+
   async register(payload: {
     fullName: string;
     email: string;

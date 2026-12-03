@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Smart Fashion Stores — Customer Auth & Account API
- * Description: Hardened customer-only authentication, profile/address/password management, and isolated WooCommerce orders under /wp-json/sfs/v1.
- * Version: 1.3.0
+ * Description: Hardened customer-only authentication, explicit session token binding, session bootstrap, and isolated WooCommerce orders under /wp-json/sfs/v1.
+ * Version: 1.4.0
  */
 
 if (!defined('ABSPATH')) {
@@ -24,12 +24,35 @@ function sfs_is_strict_customer($user): bool {
     if (!$user instanceof WP_User || !$user->exists()) {
         return false;
     }
+    if (user_can($user, 'manage_options') || user_can($user, 'manage_woocommerce') || user_can($user, 'edit_posts')) {
+        return false;
+    }
     $roles = (array) $user->roles;
     $privileged = ['administrator', 'shop_manager', 'editor', 'author'];
     if (array_intersect($roles, $privileged)) {
         return false;
     }
     return in_array('customer', $roles, true);
+}
+
+/**
+ * Explicitly creates a WP_Session_Tokens session, binds the exact token to the
+ * current request's LOGGED_IN_COOKIE so wp_create_nonce('wp_rest') uses the
+ * same session token, and sets the auth cookie.
+ */
+function sfs_init_customer_session(int $user_id, bool $remember = true): string {
+    $expiration = time() + ($remember ? 14 * DAY_IN_SECONDS : 2 * DAY_IN_SECONDS);
+    $manager = WP_Session_Tokens::get_instance($user_id);
+    $token = $manager->create($expiration);
+
+    wp_set_current_user($user_id);
+    wp_set_auth_cookie($user_id, $remember, is_ssl(), $token);
+
+    if (defined('LOGGED_IN_COOKIE')) {
+        $_COOKIE[LOGGED_IN_COOKIE] = wp_generate_auth_cookie($user_id, $expiration, 'logged_in', $token);
+    }
+
+    return wp_create_nonce('wp_rest');
 }
 
 function sfs_rate_limit(string $action, int $max_attempts = 5, int $window_seconds = 900) {
@@ -60,7 +83,6 @@ function sfs_validate_strong_password(string $password): bool {
 }
 
 add_action('rest_api_init', function () {
-    // Reject unauthorized origins before any route callback or DB mutation executes.
     add_filter('rest_pre_dispatch', function ($result, $server, $request) {
         if (!sfs_is_sfs_route_obj($request)) {
             return $result;
@@ -69,10 +91,12 @@ add_action('rest_api_init', function () {
         if ($origin && !in_array($origin, sfs_allowed_origins(), true)) {
             return new WP_Error('forbidden_origin', 'Origin not allowed.', ['status' => 403]);
         }
+        if (!class_exists('WooCommerce')) {
+            return new WP_Error('woocommerce_unavailable', 'WooCommerce is not active.', ['status' => 503]);
+        }
         return $result;
     }, 10, 3);
 
-    // Apply route-scoped CORS and private no-store cache headers on response only.
     add_filter('rest_pre_serve_request', function ($served, $result, $request) {
         if (!sfs_is_sfs_route_obj($request)) {
             return $served;
@@ -102,6 +126,33 @@ add_action('rest_api_init', function () {
         return $require_customer() && sfs_verify_csrf_nonce($req);
     };
 
+    // Dedicated read-only session bootstrap endpoint.
+    register_rest_route('sfs/v1', '/auth/session', [
+        'methods' => 'GET',
+        'permission_callback' => '__return_true',
+        'callback' => function () {
+            $user_id = wp_validate_auth_cookie('', 'logged_in');
+            if (!$user_id) {
+                return rest_ensure_response(['authenticated' => false, 'user' => null, 'nonce' => null]);
+            }
+            $user = get_userdata($user_id);
+            if (!sfs_is_strict_customer($user)) {
+                return rest_ensure_response(['authenticated' => false, 'user' => null, 'nonce' => null]);
+            }
+            wp_set_current_user($user_id);
+            return rest_ensure_response([
+                'authenticated' => true,
+                'user' => [
+                    'id' => $user->ID,
+                    'fullName' => trim($user->first_name . ' ' . $user->last_name) ?: $user->display_name,
+                    'email' => $user->user_email,
+                    'phone' => get_user_meta($user->ID, 'billing_phone', true),
+                ],
+                'nonce' => wp_create_nonce('wp_rest'),
+            ]);
+        },
+    ]);
+
     register_rest_route('sfs/v1', '/auth/register', [
         'methods' => 'POST',
         'permission_callback' => '__return_true',
@@ -130,8 +181,7 @@ add_action('rest_api_init', function () {
                 update_user_meta($user_id, 'billing_phone', $phone);
             }
 
-            wp_set_current_user($user_id);
-            wp_set_auth_cookie($user_id, true, is_ssl());
+            $nonce = sfs_init_customer_session($user_id, true);
 
             return rest_ensure_response([
                 'user' => [
@@ -140,7 +190,7 @@ add_action('rest_api_init', function () {
                     'email' => $email,
                     'phone' => $phone,
                 ],
-                'nonce' => wp_create_nonce('wp_rest'),
+                'nonce' => $nonce,
             ]);
         },
     ]);
@@ -163,8 +213,7 @@ add_action('rest_api_init', function () {
             }
 
             sfs_clear_rate_limit('login');
-            wp_set_current_user($user->ID);
-            wp_set_auth_cookie($user->ID, $remember, is_ssl());
+            $nonce = sfs_init_customer_session($user->ID, $remember);
 
             return rest_ensure_response([
                 'user' => [
@@ -173,7 +222,7 @@ add_action('rest_api_init', function () {
                     'email' => $user->user_email,
                     'phone' => get_user_meta($user->ID, 'billing_phone', true),
                 ],
-                'nonce' => wp_create_nonce('wp_rest'),
+                'nonce' => $nonce,
             ]);
         },
     ]);
@@ -232,9 +281,7 @@ add_action('rest_api_init', function () {
                 return new WP_Error('invalid_reset_key', 'Invalid or expired password reset link.', ['status' => 400]);
             }
             reset_password($user, $next);
-            if (class_exists('WP_Session_Tokens')) {
-                WP_Session_Tokens::get_instance($user->ID)->destroy_all();
-            }
+            WP_Session_Tokens::get_instance($user->ID)->destroy_all();
             return rest_ensure_response(['success' => true]);
         },
     ]);
@@ -296,12 +343,9 @@ add_action('rest_api_init', function () {
                 return new WP_Error('weak_password', 'New password must be 8+ chars with letters and numbers.', ['status' => 400]);
             }
             wp_set_password($next, $user->ID);
-            if (class_exists('WP_Session_Tokens')) {
-                WP_Session_Tokens::get_instance($user->ID)->destroy_all();
-            }
-            wp_set_current_user($user->ID);
-            wp_set_auth_cookie($user->ID, true, is_ssl());
-            return rest_ensure_response(['success' => true, 'nonce' => wp_create_nonce('wp_rest')]);
+            WP_Session_Tokens::get_instance($user->ID)->destroy_all();
+            $nonce = sfs_init_customer_session($user->ID, true);
+            return rest_ensure_response(['success' => true, 'nonce' => $nonce]);
         },
     ]);
 
@@ -310,31 +354,39 @@ add_action('rest_api_init', function () {
             'methods' => 'GET',
             'permission_callback' => $require_customer,
             'callback' => function () {
-                $customer = new WC_Customer(get_current_user_id());
-                return rest_ensure_response([
-                    'billing' => $customer->get_billing(),
-                    'shipping' => $customer->get_shipping(),
-                ]);
+                try {
+                    $customer = new WC_Customer(get_current_user_id());
+                    return rest_ensure_response([
+                        'billing' => $customer->get_billing(),
+                        'shipping' => $customer->get_shipping(),
+                    ]);
+                } catch (Throwable $e) {
+                    return new WP_Error('address_error', 'Unable to load addresses.', ['status' => 500]);
+                }
             },
         ],
         [
             'methods' => 'POST',
             'permission_callback' => $require_customer_csrf,
             'callback' => function (WP_REST_Request $req) {
-                $customer = new WC_Customer(get_current_user_id());
-                $type = $req->get_param('type') === 'shipping' ? 'shipping' : 'billing';
-                $addr = (array) $req->get_param('address');
-                $allowed = ['first_name', 'last_name', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country', 'phone'];
-                foreach ($allowed as $f) {
-                    if (isset($addr[$f])) {
-                        $setter = "set_{$type}_{$f}";
-                        if (method_exists($customer, $setter)) {
-                            $customer->$setter(sanitize_text_field((string) $addr[$f]));
+                try {
+                    $customer = new WC_Customer(get_current_user_id());
+                    $type = $req->get_param('type') === 'shipping' ? 'shipping' : 'billing';
+                    $addr = (array) $req->get_param('address');
+                    $allowed = ['first_name', 'last_name', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country', 'phone'];
+                    foreach ($allowed as $f) {
+                        if (isset($addr[$f])) {
+                            $setter = "set_{$type}_{$f}";
+                            if (method_exists($customer, $setter)) {
+                                $customer->$setter(sanitize_text_field((string) $addr[$f]));
+                            }
                         }
                     }
+                    $customer->save();
+                    return rest_ensure_response(['success' => true]);
+                } catch (Throwable $e) {
+                    return new WP_Error('address_save_error', 'Unable to save address.', ['status' => 400]);
                 }
-                $customer->save();
-                return rest_ensure_response(['success' => true]);
             },
         ],
     ]);
