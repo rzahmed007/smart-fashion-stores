@@ -1,65 +1,113 @@
 <?php
 /**
  * Plugin Name: Smart Fashion Stores — Customer Auth & Account API
- * Description: Secure HttpOnly cookie authentication, profile/address management, and customer-isolated WooCommerce orders under /wp-json/sfs/v1.
- * Version: 1.0.0
+ * Description: Hardened customer-only authentication, profile/address/password management, and isolated WooCommerce orders under /wp-json/sfs/v1.
+ * Version: 1.1.0
  */
 
 if (!defined('ABSPATH')) {
     exit;
 }
 
+function sfs_is_sfs_route(): bool {
+    $uri = $_SERVER['REQUEST_URI'] ?? '';
+    return strpos($uri, '/wp-json/sfs/v1') !== false;
+}
+
+function sfs_rate_limit(string $action, int $max_attempts = 5, int $window_seconds = 900) {
+    $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    $key = 'sfs_rl_' . $action . '_' . md5($ip);
+    $attempts = (int) get_transient($key);
+    if ($attempts >= $max_attempts) {
+        return new WP_Error('rate_limited', 'Too many requests. Please try again later.', ['status' => 429]);
+    }
+    set_transient($key, $attempts + 1, $window_seconds);
+    return true;
+}
+
+function sfs_clear_rate_limit(string $action): void {
+    $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    delete_transient('sfs_rl_' . $action . '_' . md5($ip));
+}
+
+function sfs_verify_csrf_nonce(WP_REST_Request $req): bool {
+    $nonce = $req->get_header('X-WP-Nonce');
+    return is_string($nonce) && wp_verify_nonce($nonce, 'wp_rest') !== false;
+}
+
+function sfs_validate_strong_password(string $password): bool {
+    return strlen($password) >= 8
+        && preg_match('/[A-Za-z]/', $password) === 1
+        && preg_match('/[0-9]/', $password) === 1;
+}
+
 add_action('rest_api_init', function () {
-    $request_uri = $_SERVER['REQUEST_URI'] ?? '';
-    if (strpos($request_uri, '/wp-json/sfs/v1') !== false) {
+    add_filter('rest_pre_serve_request', function ($served, $result, $request) {
+        if (!sfs_is_sfs_route()) {
+            return $served;
+        }
+
         $allowed_origins = [
             'https://smartfashionstore.in',
             'http://localhost:5173',
         ];
         $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-        if ($origin && in_array($origin, $allowed_origins, true)) {
-            remove_filter('rest_pre_serve_request', 'rest_send_cors_headers');
-            add_filter('rest_pre_serve_request', function ($served) use ($origin) {
-                if (!headers_sent()) {
-                    header_remove('Access-Control-Allow-Origin');
-                    header('Access-Control-Allow-Origin: ' . $origin);
-                    header('Vary: Origin');
-                    header('Access-Control-Allow-Credentials: true');
-                    header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-                    header('Access-Control-Allow-Headers: Content-Type, X-WP-Nonce');
-                }
-                if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
-                    status_header(200);
-                    exit;
-                }
-                return $served;
-            }, 15);
-        }
-    }
 
-    $require_auth = function () {
-        return is_user_logged_in();
+        if (!headers_sent()) {
+            header('Cache-Control: private, no-store, no-cache, must-revalidate');
+            header('Pragma: no-cache');
+            if ($origin && in_array($origin, $allowed_origins, true)) {
+                header_remove('Access-Control-Allow-Origin');
+                header('Access-Control-Allow-Origin: ' . $origin);
+                header('Vary: Origin');
+                header('Access-Control-Allow-Credentials: true');
+                header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+                header('Access-Control-Allow-Headers: Content-Type, X-WP-Nonce');
+            }
+        }
+
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
+            status_header(200);
+            return true;
+        }
+
+        return $served;
+    }, 20, 3);
+
+    $require_customer = function () {
+        if (!is_user_logged_in()) {
+            return false;
+        }
+        $user = wp_get_current_user();
+        return in_array('customer', (array) $user->roles, true);
+    };
+
+    $require_customer_csrf = function (WP_REST_Request $req) use ($require_customer) {
+        return $require_customer() && sfs_verify_csrf_nonce($req);
     };
 
     register_rest_route('sfs/v1', '/auth/register', [
         'methods' => 'POST',
         'permission_callback' => '__return_true',
         'callback' => function (WP_REST_Request $req) {
+            $rl = sfs_rate_limit('register', 5, 900);
+            if (is_wp_error($rl)) {
+                return $rl;
+            }
+
             $email = sanitize_email((string) $req->get_param('email'));
             $password = (string) $req->get_param('password');
             $full_name = sanitize_text_field((string) $req->get_param('fullName'));
             $phone = sanitize_text_field((string) $req->get_param('phone'));
 
-            if (!is_email($email) || strlen($password) < 6 || strlen($full_name) < 2) {
-                return new WP_Error('invalid_input', 'Please provide a valid name, email, and password (min 6 chars).', ['status' => 400]);
+            if (!is_email($email) || strlen($full_name) < 2 || !sfs_validate_strong_password($password)) {
+                return new WP_Error('invalid_input', 'Provide a valid name, email, and password (8+ chars with letters and numbers).', ['status' => 400]);
             }
             if (email_exists($email)) {
-                return new WP_Error('email_exists', 'An account with this email already exists.', ['status' => 409]);
+                return new WP_Error('registration_failed', 'Unable to complete registration with that email.', ['status' => 409]);
             }
 
-            $user_id = wc_create_new_customer($email, $email, $password, [
-                'first_name' => $full_name,
-            ]);
+            $user_id = wc_create_new_customer($email, $email, $password, ['first_name' => $full_name]);
             if (is_wp_error($user_id)) {
                 return $user_id;
             }
@@ -86,11 +134,9 @@ add_action('rest_api_init', function () {
         'methods' => 'POST',
         'permission_callback' => '__return_true',
         'callback' => function (WP_REST_Request $req) {
-            $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-            $rate_key = 'sfs_login_attempts_' . md5($ip);
-            $attempts = (int) get_transient($rate_key);
-            if ($attempts >= 5) {
-                return new WP_Error('rate_limited', 'Too many login attempts. Please wait 15 minutes.', ['status' => 429]);
+            $rl = sfs_rate_limit('login', 5, 900);
+            if (is_wp_error($rl)) {
+                return $rl;
             }
 
             $email = sanitize_text_field((string) $req->get_param('identifier'));
@@ -98,12 +144,11 @@ add_action('rest_api_init', function () {
             $remember = (bool) $req->get_param('rememberMe');
 
             $user = wp_authenticate($email, $password);
-            if (is_wp_error($user)) {
-                set_transient($rate_key, $attempts + 1, 15 * MINUTE_IN_SECONDS);
+            if (is_wp_error($user) || !in_array('customer', (array) $user->roles, true)) {
                 return new WP_Error('invalid_credentials', 'Invalid email or password.', ['status' => 401]);
             }
 
-            delete_transient($rate_key);
+            sfs_clear_rate_limit('login');
             wp_set_current_user($user->ID);
             wp_set_auth_cookie($user->ID, $remember, is_ssl());
 
@@ -121,7 +166,7 @@ add_action('rest_api_init', function () {
 
     register_rest_route('sfs/v1', '/auth/logout', [
         'methods' => 'POST',
-        'permission_callback' => '__return_true',
+        'permission_callback' => $require_customer_csrf,
         'callback' => function () {
             wp_logout();
             return rest_ensure_response(['success' => true]);
@@ -132,11 +177,14 @@ add_action('rest_api_init', function () {
         'methods' => 'POST',
         'permission_callback' => '__return_true',
         'callback' => function (WP_REST_Request $req) {
-            $email = sanitize_email((string) $req->get_param('email'));
-            if (!is_email($email)) {
-                return new WP_Error('invalid_email', 'Please enter a valid email address.', ['status' => 400]);
+            $rl = sfs_rate_limit('forgot', 3, 900);
+            if (is_wp_error($rl)) {
+                return $rl;
             }
-            retrieve_password($email);
+            $email = sanitize_email((string) $req->get_param('email'));
+            if (is_email($email)) {
+                retrieve_password($email);
+            }
             return rest_ensure_response([
                 'success' => true,
                 'message' => 'If an account exists for that email, a password reset link has been sent.',
@@ -145,35 +193,84 @@ add_action('rest_api_init', function () {
     ]);
 
     register_rest_route('sfs/v1', '/account/me', [
-        'methods' => 'GET',
-        'permission_callback' => $require_auth,
-        'callback' => function () {
+        [
+            'methods' => 'GET',
+            'permission_callback' => $require_customer,
+            'callback' => function () {
+                $user = wp_get_current_user();
+                return rest_ensure_response([
+                    'user' => [
+                        'id' => $user->ID,
+                        'fullName' => trim($user->first_name . ' ' . $user->last_name) ?: $user->display_name,
+                        'email' => $user->user_email,
+                        'phone' => get_user_meta($user->ID, 'billing_phone', true),
+                    ],
+                    'nonce' => wp_create_nonce('wp_rest'),
+                ]);
+            },
+        ],
+        [
+            'methods' => 'POST',
+            'permission_callback' => $require_customer_csrf,
+            'callback' => function (WP_REST_Request $req) {
+                $user_id = get_current_user_id();
+                $full_name = sanitize_text_field((string) $req->get_param('fullName'));
+                $phone = sanitize_text_field((string) $req->get_param('phone'));
+                if ($full_name) {
+                    wp_update_user(['ID' => $user_id, 'first_name' => $full_name]);
+                }
+                if ($phone) {
+                    update_user_meta($user_id, 'billing_phone', $phone);
+                }
+                $user = get_userdata($user_id);
+                return rest_ensure_response([
+                    'user' => [
+                        'id' => $user_id,
+                        'fullName' => $user ? $user->first_name : $full_name,
+                        'email' => $user ? $user->user_email : '',
+                        'phone' => get_user_meta($user_id, 'billing_phone', true),
+                    ],
+                ]);
+            },
+        ],
+    ]);
+
+    register_rest_route('sfs/v1', '/account/password', [
+        'methods' => 'POST',
+        'permission_callback' => $require_customer_csrf,
+        'callback' => function (WP_REST_Request $req) {
             $user = wp_get_current_user();
-            return rest_ensure_response([
-                'user' => [
-                    'id' => $user->ID,
-                    'fullName' => trim($user->first_name . ' ' . $user->last_name) ?: $user->display_name,
-                    'email' => $user->user_email,
-                    'phone' => get_user_meta($user->ID, 'billing_phone', true),
-                ],
-                'nonce' => wp_create_nonce('wp_rest'),
-            ]);
+            $current = (string) $req->get_param('currentPassword');
+            $next = (string) $req->get_param('newPassword');
+            if (!wp_check_password($current, $user->user_pass, $user->ID)) {
+                return new WP_Error('invalid_password', 'Current password is incorrect.', ['status' => 403]);
+            }
+            if (!sfs_validate_strong_password($next)) {
+                return new WP_Error('weak_password', 'New password must be 8+ chars with letters and numbers.', ['status' => 400]);
+            }
+            wp_set_password($next, $user->ID);
+            wp_set_current_user($user->ID);
+            wp_set_auth_cookie($user->ID, true, is_ssl());
+            return rest_ensure_response(['success' => true, 'nonce' => wp_create_nonce('wp_rest')]);
         },
     ]);
 
     register_rest_route('sfs/v1', '/account/orders', [
         'methods' => 'GET',
-        'permission_callback' => $require_auth,
-        'callback' => function () {
-            $user_id = get_current_user_id();
-            $wc_orders = wc_get_orders([
-                'customer_id' => $user_id,
-                'limit' => 50,
+        'permission_callback' => $require_customer,
+        'callback' => function (WP_REST_Request $req) {
+            $page = max(1, (int) ($req->get_param('page') ?? 1));
+            $per_page = min(20, max(1, (int) ($req->get_param('per_page') ?? 10)));
+            $query = wc_get_orders([
+                'customer_id' => get_current_user_id(),
+                'limit' => $per_page,
+                'page' => $page,
+                'paginate' => true,
                 'orderby' => 'date',
                 'order' => 'DESC',
             ]);
 
-            $result = array_map(function ($order) {
+            $orders = array_map(function ($order) {
                 return [
                     'orderId' => (string) $order->get_id(),
                     'createdAt' => $order->get_date_created() ? $order->get_date_created()->date('c') : '',
@@ -181,26 +278,43 @@ add_action('rest_api_init', function () {
                     'total' => (float) $order->get_total(),
                     'paymentMethod' => $order->get_payment_method_title(),
                 ];
-            }, $wc_orders);
+            }, $query->orders);
 
-            return rest_ensure_response($result);
+            return rest_ensure_response([
+                'orders' => $orders,
+                'total' => (int) $query->total,
+                'totalPages' => (int) $query->max_num_pages,
+            ]);
         },
     ]);
 
     register_rest_route('sfs/v1', '/account/orders/(?P<id>\d+)', [
         'methods' => 'GET',
-        'permission_callback' => $require_auth,
+        'permission_callback' => $require_customer,
         'callback' => function (WP_REST_Request $req) {
             $order = wc_get_order((int) $req['id']);
             if (!$order || (int) $order->get_customer_id() !== get_current_user_id()) {
                 return new WP_Error('forbidden', 'Order not found or access denied.', ['status' => 403]);
             }
+            $items = array_map(function ($item) {
+                return [
+                    'name' => $item->get_name(),
+                    'quantity' => $item->get_quantity(),
+                    'total' => (float) $item->get_total(),
+                ];
+            }, array_values($order->get_items()));
+
             return rest_ensure_response([
                 'orderId' => (string) $order->get_id(),
                 'createdAt' => $order->get_date_created() ? $order->get_date_created()->date('c') : '',
                 'status' => $order->get_status(),
+                'subtotal' => (float) $order->get_subtotal(),
+                'shipping' => (float) $order->get_shipping_total(),
+                'discount' => (float) $order->get_discount_total(),
+                'tax' => (float) $order->get_total_tax(),
                 'total' => (float) $order->get_total(),
                 'paymentMethod' => $order->get_payment_method_title(),
+                'items' => $items,
             ]);
         },
     ]);
