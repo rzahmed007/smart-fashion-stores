@@ -8,7 +8,7 @@ import {
   type WCStoreCheckoutPayload,
   type WCStoreCheckoutResponse,
   type WCStoreProduct,
-} from '@/types/woocommerce';
+} from '../types/woocommerce.ts';
 
 const BASE_URL = (
   import.meta.env?.VITE_WC_STORE_URL || 'https://s.smartfashionstores.in/wp-json/wc/store/v1'
