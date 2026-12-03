@@ -48,7 +48,7 @@ add_action('rest_api_init', function () {
         }
 
         $allowed_origins = [
-            'https://smartfashionstore.in',
+            'https://smartfashionstores.in',
             'http://localhost:5173',
         ];
         $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
@@ -258,8 +258,8 @@ add_action('rest_api_init', function () {
                 return new WP_Error('weak_password', 'New password must be 8+ chars with letters and numbers.', ['status' => 400]);
             }
             wp_set_password($next, $user->ID);
-            if (function_exists('wp_destroy_all_sessions')) {
-                wp_destroy_all_sessions($user->ID);
+            if (class_exists('WP_Session_Tokens')) {
+                WP_Session_Tokens::get_instance($user->ID)->destroy_all();
             }
             wp_set_current_user($user->ID);
             wp_set_auth_cookie($user->ID, true, is_ssl());

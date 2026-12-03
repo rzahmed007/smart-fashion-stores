@@ -27,7 +27,7 @@ add_filter('rest_pre_serve_request', function (
     }
 
     $allowed_origins = [
-        'https://smartfashionstore.in',
+        'https://smartfashionstores.in',
         'http://localhost:5173',
     ];
 
