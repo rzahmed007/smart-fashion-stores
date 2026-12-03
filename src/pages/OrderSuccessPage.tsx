@@ -11,14 +11,14 @@ export default function OrderSuccessPage() {
   const stateOrder = (location.state as { order?: OrderSummary } | null)?.order;
   const order = stateOrder ?? lastOrder;
 
-  if (!order) {
+  if (!order || order.isDemo) {
     return (
       <section className="py-20 bg-ivory min-h-[70vh]">
         <div className="mx-auto max-w-container px-4 text-center">
           <div className="mx-auto max-w-lg bg-white border border-border rounded-[4px] p-10">
-            <h1 className="font-serif text-3xl font-medium text-ink">No recent demo order found</h1>
+            <h1 className="font-serif text-3xl font-medium text-ink">No recent order found</h1>
             <p className="mt-2 font-sans text-sm text-ink-secondary">
-              Explore our ethnic wear collection and place a simulated demo order through checkout.
+              Explore our collection and place an order through checkout.
             </p>
             <Button asChild variant="primary" size="lg" className="mt-6">
               <Link to="/shop">Continue Shopping</Link>
@@ -53,15 +53,13 @@ export default function OrderSuccessPage() {
           {/* Order Meta Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-ivory border border-border rounded-[4px] p-4 sm:p-5 font-sans text-xs">
             <div>
-              <p className="uppercase tracking-[0.12em] text-ink-secondary">Simulated Order ID</p>
-              <p className="mt-1 text-sm font-semibold text-brand-green">{order.orderId}</p>
+              <p className="uppercase tracking-[0.12em] text-ink-secondary">Order ID</p>
+              <p className="mt-1 text-sm font-semibold text-brand-green">#{order.orderId}</p>
             </div>
             <div>
               <p className="uppercase tracking-[0.12em] text-ink-secondary">Payment Method</p>
               <p className="mt-1 text-sm font-medium text-ink">
-                {order.paymentMethod === 'cod'
-                  ? 'Cash on Delivery (Demo)'
-                  : 'Online Payment (Simulated)'}
+                {order.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Online Payment'}
               </p>
             </div>
             <div>
@@ -70,12 +68,12 @@ export default function OrderSuccessPage() {
             </div>
           </div>
 
-          {/* Demo Delivery Information */}
+          {/* Shipping Information */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div className="border border-border rounded-[4px] p-4 space-y-1.5">
               <p className="font-sans text-xs font-semibold uppercase tracking-[0.14em] text-ink flex items-center gap-1.5">
                 <Truck className="w-4 h-4 text-brand-green" />
-                <span>Demo Delivery Destination</span>
+                <span>Shipping Address</span>
               </p>
               <p className="font-sans text-sm text-ink pt-1">{order.customer.fullName}</p>
               <p className="font-sans text-xs text-ink-secondary">
@@ -91,12 +89,10 @@ export default function OrderSuccessPage() {
             <div className="border border-border rounded-[4px] p-4 space-y-1.5">
               <p className="font-sans text-xs font-semibold uppercase tracking-[0.14em] text-ink flex items-center gap-1.5">
                 <PackageCheck className="w-4 h-4 text-brand-green" />
-                <span>Dispatch Mode</span>
+                <span>Shipping Method</span>
               </p>
               <p className="font-sans text-sm text-ink pt-1">
-                {order.deliveryOption === 'express'
-                  ? 'Express Priority Dispatch (Demo)'
-                  : 'Standard Dispatch (Demo)'}
+                {order.deliveryOption === 'express' ? 'Express Shipping' : 'Standard Shipping'}
               </p>
               <p className="font-sans text-xs text-ink-secondary">
                 Status: {order.status}
@@ -107,9 +103,9 @@ export default function OrderSuccessPage() {
             </div>
           </div>
 
-          {/* Ordered Products */}
+          {/* Order Items */}
           <div>
-            <h2 className="font-serif text-2xl font-medium text-ink mb-4">Ordered Silhouettes</h2>
+            <h2 className="font-serif text-2xl font-medium text-ink mb-4">Order Items</h2>
             <ul className="divide-y divide-border border border-border rounded-[4px]">
               {order.items.map((item) => (
                 <li key={item.id} className="flex items-center gap-4 p-4">
