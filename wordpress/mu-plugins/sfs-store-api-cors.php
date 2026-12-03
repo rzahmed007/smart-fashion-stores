@@ -1,8 +1,9 @@
+
 <?php
 /**
  * Plugin Name: Smart Fashion Stores - Store API CORS
  * Description: CORS configuration for WooCommerce Store API.
- * Version: 1.1.0
+ * Version: 1.2.0
  */
 
 if (!defined('ABSPATH')) {
@@ -15,7 +16,6 @@ add_filter('rest_pre_serve_request', function (
     $request,
     $server
 ) {
-    // Apply only to WooCommerce Store API routes.
     $route = $request->get_route();
 
     if (!preg_match('#^/wc/store/v1(?:/|$)#', $route)) {
@@ -33,11 +33,9 @@ add_filter('rest_pre_serve_request', function (
 
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 
-    // Remove conflicting CORS origin headers.
     header_remove('Access-Control-Allow-Origin');
     header_remove('Access-Control-Allow-Credentials');
 
-    // Preserve existing Vary headers.
     header('Vary: Origin', false);
 
     if (!in_array($origin, $allowed_origins, true)) {
@@ -49,7 +47,7 @@ add_filter('rest_pre_serve_request', function (
     header('Access-Control-Allow-Credentials: true');
 
     header(
-        'Access-Control-Allow-Methods: GET, HEAD, OPTIONS'
+        'Access-Control-Allow-Methods: GET, HEAD, POST, OPTIONS'
     );
 
     header(
