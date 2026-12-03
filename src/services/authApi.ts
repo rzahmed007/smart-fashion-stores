@@ -101,8 +101,53 @@ export const authApi = {
     });
   },
 
+  async resetPassword(payload: {
+    key: string;
+    login: string;
+    newPassword: string;
+  }): Promise<{ success: boolean }> {
+    return authRequest<{ success: boolean }>('/auth/reset-password', {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
   async getMe(): Promise<AuthResponse> {
     return authRequest<AuthResponse>('/account/me');
+  },
+
+  async updateProfile(payload: { fullName: string; phone: string }): Promise<{ user: AuthUser }> {
+    return authRequest<{ user: AuthUser }>('/account/me', {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
+  async changePassword(payload: {
+    currentPassword: string;
+    newPassword: string;
+  }): Promise<{ success: boolean; nonce: string }> {
+    return authRequest<{ success: boolean; nonce: string }>('/account/password', {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
+  async getAddresses(): Promise<{
+    billing: Record<string, string>;
+    shipping: Record<string, string>;
+  }> {
+    return authRequest('/account/addresses');
+  },
+
+  async updateAddress(
+    type: 'billing' | 'shipping',
+    address: Record<string, string>
+  ): Promise<{ success: boolean }> {
+    return authRequest('/account/addresses', {
+      method: 'POST',
+      body: { type, address },
+    });
   },
 
   async getOrders(): Promise<CustomerOrderSummary[]> {

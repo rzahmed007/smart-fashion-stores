@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Smart Fashion Stores — Customer Auth & Account API
  * Description: Hardened customer-only authentication, profile/address/password management, and isolated WooCommerce orders under /wp-json/sfs/v1.
- * Version: 1.1.0
+ * Version: 1.2.0
  */
 
 if (!defined('ABSPATH')) {
@@ -67,7 +67,16 @@ add_action('rest_api_init', function () {
         }
 
         if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
+            if ($origin && !in_array($origin, $allowed_origins, true)) {
+                status_header(403);
+                return true;
+            }
             status_header(200);
+            return true;
+        }
+
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $origin && !in_array($origin, $allowed_origins, true)) {
+            status_header(403);
             return true;
         }
 
@@ -249,10 +258,70 @@ add_action('rest_api_init', function () {
                 return new WP_Error('weak_password', 'New password must be 8+ chars with letters and numbers.', ['status' => 400]);
             }
             wp_set_password($next, $user->ID);
+            if (function_exists('wp_destroy_all_sessions')) {
+                wp_destroy_all_sessions($user->ID);
+            }
             wp_set_current_user($user->ID);
             wp_set_auth_cookie($user->ID, true, is_ssl());
             return rest_ensure_response(['success' => true, 'nonce' => wp_create_nonce('wp_rest')]);
         },
+    ]);
+
+    register_rest_route('sfs/v1', '/auth/reset-password', [
+        'methods' => 'POST',
+        'permission_callback' => '__return_true',
+        'callback' => function (WP_REST_Request $req) {
+            $rl = sfs_rate_limit('reset', 5, 900);
+            if (is_wp_error($rl)) {
+                return $rl;
+            }
+            $key = sanitize_text_field((string) $req->get_param('key'));
+            $login = sanitize_text_field((string) $req->get_param('login'));
+            $next = (string) $req->get_param('newPassword');
+            if (!sfs_validate_strong_password($next)) {
+                return new WP_Error('weak_password', 'New password must be 8+ chars with letters and numbers.', ['status' => 400]);
+            }
+            $user = check_password_reset_key($key, $login);
+            if (is_wp_error($user)) {
+                return new WP_Error('invalid_reset_key', 'Invalid or expired password reset link.', ['status' => 400]);
+            }
+            reset_password($user, $next);
+            return rest_ensure_response(['success' => true]);
+        },
+    ]);
+
+    register_rest_route('sfs/v1', '/account/addresses', [
+        [
+            'methods' => 'GET',
+            'permission_callback' => $require_customer,
+            'callback' => function () {
+                $uid = get_current_user_id();
+                $fields = ['first_name', 'last_name', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country', 'phone'];
+                $billing = [];
+                $shipping = [];
+                foreach ($fields as $f) {
+                    $billing[$f] = (string) get_user_meta($uid, 'billing_' . $f, true);
+                    $shipping[$f] = (string) get_user_meta($uid, 'shipping_' . $f, true);
+                }
+                return rest_ensure_response(['billing' => $billing, 'shipping' => $shipping]);
+            },
+        ],
+        [
+            'methods' => 'POST',
+            'permission_callback' => $require_customer_csrf,
+            'callback' => function (WP_REST_Request $req) {
+                $uid = get_current_user_id();
+                $type = $req->get_param('type') === 'shipping' ? 'shipping' : 'billing';
+                $addr = (array) $req->get_param('address');
+                $allowed = ['first_name', 'last_name', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country', 'phone'];
+                foreach ($allowed as $f) {
+                    if (isset($addr[$f])) {
+                        update_user_meta($uid, $type . '_' . $f, sanitize_text_field((string) $addr[$f]));
+                    }
+                }
+                return rest_ensure_response(['success' => true]);
+            },
+        ],
     ]);
 
     register_rest_route('sfs/v1', '/account/orders', [
