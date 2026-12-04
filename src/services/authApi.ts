@@ -26,6 +26,26 @@ export interface CustomerOrderSummary {
   paymentMethod: string;
 }
 
+export interface CustomerOrderItem {
+  name: string;
+  quantity: number;
+  total: number;
+}
+
+export interface CustomerOrderDetail extends CustomerOrderSummary {
+  subtotal: number;
+  shipping: number;
+  discount: number;
+  tax: number;
+  items: CustomerOrderItem[];
+}
+
+export interface CustomerOrdersResponse {
+  orders: CustomerOrderSummary[];
+  total: number;
+  totalPages: number;
+}
+
 export interface SessionBootstrapResponse {
   authenticated: boolean;
   user: AuthUser | null;
@@ -168,11 +188,11 @@ export const authApi = {
     });
   },
 
-  async getOrders(): Promise<CustomerOrderSummary[]> {
-    return authRequest<CustomerOrderSummary[]>('/account/orders');
+  async getOrders(page = 1, perPage = 10): Promise<CustomerOrdersResponse> {
+    return authRequest<CustomerOrdersResponse>(`/account/orders?page=${page}&per_page=${perPage}`);
   },
 
-  async getOrderById(orderId: string): Promise<CustomerOrderSummary> {
-    return authRequest<CustomerOrderSummary>(`/account/orders/${encodeURIComponent(orderId)}`);
+  async getOrderById(orderId: string): Promise<CustomerOrderDetail> {
+    return authRequest<CustomerOrderDetail>(`/account/orders/${encodeURIComponent(orderId)}`);
   },
 };

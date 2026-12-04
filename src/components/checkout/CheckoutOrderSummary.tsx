@@ -76,7 +76,7 @@ export function CheckoutOrderSummary({
           className="flex items-center gap-1.5 font-sans text-xs font-medium uppercase tracking-[0.12em] text-ink"
         >
           <Tag className="w-3.5 h-3.5 text-brand-green" />
-          <span>Promo Code (Demo: SMART10)</span>
+          <span>Promo Code</span>
         </label>
 
         {appliedCoupon ? (
@@ -151,11 +151,11 @@ export function CheckoutOrderSummary({
         disabled={isSubmitting}
         className="w-full h-12"
       >
-        {isSubmitting ? 'Confirming Demo Order...' : `Place Demo Order · ${formatPrice(total)}`}
+        {isSubmitting ? 'Placing Order...' : `Place Order · ${formatPrice(total)}`}
       </Button>
 
       <p className="font-sans text-[11px] text-center text-ink-secondary leading-relaxed">
-        Demonstration checkout only. No real payment is charged and no details leave your browser.
+        Your order is processed securely through WooCommerce.
       </p>
     </div>
   );

@@ -1,6 +1,6 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Info, ShieldCheck, Truck } from 'lucide-react';
+import { Info, Truck } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
 import { useCustomerStore } from '@/store/useCustomerStore';
 import { woocommerceApi } from '@/services/woocommerceApi';
@@ -42,7 +42,7 @@ export default function CheckoutPage() {
     clearBuyNowItem,
     setLastOrder,
   } = useCartStore();
-  const addCustomerOrder = useCustomerStore((s) => s.addOrder);
+  const { isAuthenticated, profile, shippingAddress, fetchAddresses } = useCustomerStore();
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const checkoutItems = isBuyNowMode && buyNowItem ? [buyNowItem] : cartItems;
@@ -62,8 +62,26 @@ export default function CheckoutPage() {
   const [billingPincode, setBillingPincode] = useState('');
 
   const [deliveryOption, setDeliveryOption] = useState<'standard' | 'express'>('standard');
-  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'online-demo'>('cod');
+  const [paymentMethod, setPaymentMethod] = useState<'cod'>('cod');
   const [notes, setNotes] = useState('');
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      void fetchAddresses();
+    }
+  }, [isAuthenticated, fetchAddresses]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !profile) return;
+    setFullName((prev) => prev || profile.fullName || '');
+    setEmail((prev) => prev || profile.email || '');
+    setPhone((prev) => prev || profile.phone || shippingAddress.phone || '');
+    setLine1((prev) => prev || shippingAddress.address_1 || '');
+    setLine2((prev) => prev || shippingAddress.address_2 || '');
+    setCity((prev) => prev || shippingAddress.city || '');
+    setStateName((prev) => prev || shippingAddress.state || '');
+    setPincode((prev) => prev || shippingAddress.postcode || '');
+  }, [isAuthenticated, profile, shippingAddress]);
 
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
@@ -237,7 +255,6 @@ export default function CheckoutPage() {
       };
 
       setLastOrder(order);
-      addCustomerOrder(order);
 
       if (isBuyNowMode && buyNowItem) {
         clearBuyNowItem();
@@ -283,7 +300,7 @@ export default function CheckoutPage() {
     <section className="py-8 sm:py-12 bg-ivory pb-24 lg:pb-14">
       <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
         <Breadcrumb
-          items={[{ label: 'Shopping Bag', to: '/cart' }, { label: 'Demo Checkout' }]}
+          items={[{ label: 'Shopping Bag', to: '/cart' }, { label: 'Checkout' }]}
         />
 
         {/* Demo Notice Banner */}
@@ -528,7 +545,7 @@ export default function CheckoutPage() {
 
             {/* Delivery Options */}
             <div className="bg-white border border-border rounded-[4px] p-5 sm:p-6 space-y-4">
-              <h2 className="font-serif text-2xl font-medium text-ink">3. Delivery Option (Demo)</h2>
+              <h2 className="font-serif text-2xl font-medium text-ink">3. Delivery Option</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -582,7 +599,7 @@ export default function CheckoutPage() {
 
             {/* Payment Option & Order Notes */}
             <div className="bg-white border border-border rounded-[4px] p-5 sm:p-6 space-y-4">
-              <h2 className="font-serif text-2xl font-medium text-ink">4. Payment Method (Demo)</h2>
+              <h2 className="font-serif text-2xl font-medium text-ink">4. Payment Method</h2>
               <div className="space-y-3">
                 <label
                   className={cn(
@@ -601,37 +618,10 @@ export default function CheckoutPage() {
                   />
                   <div>
                     <p className="font-sans text-sm font-semibold text-ink">
-                      Cash on Delivery (Simulated)
+                      Cash on Delivery
                     </p>
                     <p className="font-sans text-xs text-ink-secondary mt-0.5">
-                      Confirm demo order without entering online payment details.
-                    </p>
-                  </div>
-                </label>
-
-                <label
-                  className={cn(
-                    'flex items-start gap-3 p-4 rounded-[4px] border cursor-pointer transition-colors',
-                    paymentMethod === 'online-demo'
-                      ? 'border-brand-green bg-ivory/70'
-                      : 'border-border bg-white'
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    checked={paymentMethod === 'online-demo'}
-                    onChange={() => setPaymentMethod('online-demo')}
-                    className="mt-1 accent-brand-green"
-                  />
-                  <div>
-                    <p className="font-sans text-sm font-semibold text-ink flex items-center gap-1.5">
-                      <span>Simulated Online Payment (UPI / Razorpay Demo)</span>
-                      <ShieldCheck className="w-4 h-4 text-brand-green" />
-                    </p>
-                    <p className="font-sans text-xs text-ink-secondary mt-0.5">
-                      Simulates an instant digital payment confirmation. No card or UPI inputs are
-                      requested.
+                      Pay in cash or UPI upon delivery.
                     </p>
                   </div>
                 </label>

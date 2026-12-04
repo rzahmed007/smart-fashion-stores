@@ -11,7 +11,6 @@ import {
   Phone,
 } from 'lucide-react';
 import { CONTACT_INFO_PLACEHOLDERS, FAQ_CATEGORIES } from '@/data/brandContent';
-import { customerService } from '@/services/customerService';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
 
@@ -49,23 +48,10 @@ export default function ContactPage() {
       return;
     }
 
-    const res = await customerService.submitContactFormDemo({
-      fullName,
-      email,
-      subject,
-      message,
+    setStatus({
+      type: 'error',
+      text: 'Online contact form submission is not yet connected. Please email us directly for assistance.',
     });
-
-    if (res.success) {
-      setStatus({ type: 'success', text: res.message });
-      setFullName('');
-      setEmail('');
-      setPhone('');
-      setSubject('');
-      setMessage('');
-    } else {
-      setStatus({ type: 'error', text: res.message });
-    }
   };
 
   const quickFaqs = FAQ_CATEGORIES.slice(0, 3).map((cat) => cat.items[0]);
