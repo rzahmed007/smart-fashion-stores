@@ -146,10 +146,50 @@ export interface PhonePeInitiateResponse {
   redirect_url: string;
 }
 
+export interface AuthoritativeOrderItem {
+  productId: string;
+  name: string;
+  slug: string;
+  image: string;
+  quantity: number;
+  price: number;
+  total: number;
+}
+
+export interface AuthoritativeOrderDetails {
+  order_id: number;
+  order_number: string;
+  status: string;
+  created_at: string;
+  payment_method: string;
+  payment_method_title: string;
+  transaction_id: string;
+  subtotal: number;
+  discount: number;
+  tax: number;
+  shipping: number;
+  total: number;
+  shipping_method: string;
+  customer: {
+    fullName: string;
+    email: string;
+    phone: string;
+  };
+  shipping_address: {
+    line1: string;
+    line2?: string;
+    city: string;
+    state: string;
+    pincode: string;
+  };
+  items: AuthoritativeOrderItem[];
+}
+
 export interface PhonePeStatusResponse {
   order_id: number;
   status: string;
   is_paid: boolean;
+  order?: AuthoritativeOrderDetails;
 }
 
 export const phonepeApi = {

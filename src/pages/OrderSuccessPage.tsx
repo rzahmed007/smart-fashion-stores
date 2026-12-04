@@ -59,7 +59,13 @@ export default function OrderSuccessPage() {
             <div>
               <p className="uppercase tracking-[0.12em] text-ink-secondary">Payment Method</p>
               <p className="mt-1 text-sm font-medium text-ink">
-                {order.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Online Payment'}
+                {order.paymentMethod === 'cod'
+                  ? 'Cash on Delivery'
+                  : order.paymentMethod === 'sfs_phonepe' || order.paymentMethod === 'phonepe'
+                    ? 'PhonePe'
+                    : order.paymentMethod === 'sfs_razorpay' || order.paymentMethod === 'razorpay'
+                      ? 'Razorpay'
+                      : 'Online Payment'}
               </p>
             </div>
             <div>

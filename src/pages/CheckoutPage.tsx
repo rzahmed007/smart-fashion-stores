@@ -106,29 +106,46 @@ export default function CheckoutPage() {
       .then((res) => {
         if (res.is_paid) {
           sessionStorage.removeItem('sfs_pending_phonepe_order');
+          const authOrder = res.order;
+          const mappedOrder: OrderSummary = {
+            orderId: String(authOrder?.order_number || res.order_id),
+            createdAt: authOrder?.created_at || new Date().toISOString(),
+            items: (authOrder?.items ?? []).map((item) => ({
+              id: item.productId,
+              productId: item.productId,
+              slug: item.slug,
+              name: item.name,
+              image: item.image,
+              price: item.price,
+              quantity: item.quantity,
+              selectedSize: 'Free Size',
+              selectedColor: { name: 'Standard', hex: '#000000' },
+              fabric: '',
+            })),
+            subtotal: authOrder?.subtotal ?? 0,
+            discount: authOrder?.discount ?? 0,
+            couponDiscount: 0,
+            shipping: authOrder?.shipping ?? 0,
+            total: authOrder?.total ?? 0,
+            paymentMethod: 'sfs_phonepe',
+            deliveryOption: 'standard',
+            customer: authOrder?.customer ?? { fullName: '', email: '', phone: '' },
+            shippingAddress: authOrder?.shipping_address ?? {
+              line1: '',
+              city: '',
+              state: '',
+              pincode: '',
+            },
+            mode: 'cart',
+            status: 'Confirmed',
+            estimatedDeliveryLabel: '3–5 Business Days',
+            isDemo: false,
+          };
+          setLastOrder(mappedOrder);
           clearCart();
           navigate('/order-success', {
             replace: true,
-            state: {
-              order: {
-                orderId: String(res.order_id),
-                createdAt: new Date().toISOString(),
-                items: [],
-                subtotal: 0,
-                discount: 0,
-                couponDiscount: 0,
-                shipping: 0,
-                total: 0,
-                paymentMethod: 'sfs_phonepe',
-                deliveryOption: 'standard',
-                customer: { fullName: '', email: '', phone: '' },
-                shippingAddress: { line1: '', city: '', state: '', pincode: '' },
-                mode: 'cart',
-                status: 'Confirmed',
-                estimatedDeliveryLabel: '3–5 Business Days',
-                isDemo: false,
-              } satisfies OrderSummary,
-            },
+            state: { order: mappedOrder },
           });
         } else {
           setPendingOrder(parsed);
@@ -305,6 +322,9 @@ export default function CheckoutPage() {
       const activeOrder =
         pendingOrder ??
         (await (async () => {
+          if (isBuyNowMode && buyNowItem && (!wcCart || wcCart.items.length === 0)) {
+            await woocommerceApi.addToCart(Number(buyNowItem.productId), buyNowItem.quantity);
+          }
           const wcResponse = await woocommerceApi.submitCheckout({
             billing_address: billingAddressPayload,
             shipping_address: shippingAddressPayload,

@@ -148,6 +148,58 @@ function sfs_ppe_get_oauth_token(array $creds) {
     return $token;
 }
 
+function sfs_ppe_format_order_details(WC_Order $order): array {
+    $items = [];
+    foreach ($order->get_items() as $item) {
+        if (!$item instanceof WC_Order_Item_Product) {
+            continue;
+        }
+        $product = $item->get_product();
+        $img_id = $product ? $product->get_image_id() : 0;
+        $img_url = $img_id ? (string) wp_get_attachment_image_url($img_id, 'woocommerce_thumbnail') : '';
+        $qty = max(1, (int) $item->get_quantity());
+        $line_total = (float) $item->get_total();
+        $items[] = [
+            'productId' => (string) $item->get_product_id(),
+            'name' => $item->get_name(),
+            'slug' => $product ? $product->get_slug() : '',
+            'image' => $img_url,
+            'quantity' => $qty,
+            'price' => round($line_total / $qty, 2),
+            'total' => $line_total,
+        ];
+    }
+
+    return [
+        'order_id' => $order->get_id(),
+        'order_number' => $order->get_order_number(),
+        'status' => $order->get_status(),
+        'created_at' => $order->get_date_created() ? $order->get_date_created()->date('c') : '',
+        'payment_method' => $order->get_payment_method(),
+        'payment_method_title' => $order->get_payment_method_title() ?: 'PhonePe',
+        'transaction_id' => (string) ($order->get_transaction_id() ?: $order->get_meta('_sfs_phonepe_transaction_id', true)),
+        'subtotal' => (float) $order->get_subtotal(),
+        'discount' => (float) $order->get_discount_total(),
+        'tax' => (float) $order->get_total_tax(),
+        'shipping' => (float) $order->get_shipping_total(),
+        'total' => (float) $order->get_total(),
+        'shipping_method' => $order->get_shipping_method(),
+        'customer' => [
+            'fullName' => trim($order->get_billing_first_name() . ' ' . $order->get_billing_last_name()),
+            'email' => $order->get_billing_email(),
+            'phone' => $order->get_billing_phone(),
+        ],
+        'shipping_address' => [
+            'line1' => $order->get_shipping_address_1() ?: $order->get_billing_address_1(),
+            'line2' => $order->get_shipping_address_2() ?: $order->get_billing_address_2(),
+            'city' => $order->get_shipping_city() ?: $order->get_billing_city(),
+            'state' => $order->get_shipping_state() ?: $order->get_billing_state(),
+            'pincode' => $order->get_shipping_postcode() ?: $order->get_billing_postcode(),
+        ],
+        'items' => $items,
+    ];
+}
+
 add_action('rest_api_init', function () {
     register_rest_route('sfs/v1', '/payments/phonepe/config', [
         'methods' => 'GET',
@@ -276,6 +328,7 @@ add_action('rest_api_init', function () {
                     'order_id' => $order->get_id(),
                     'status' => 'COMPLETED',
                     'is_paid' => true,
+                    'order' => sfs_ppe_format_order_details($order),
                 ]);
             }
 
