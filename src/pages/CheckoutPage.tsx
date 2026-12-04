@@ -8,6 +8,7 @@ import { parseMinorUnitPrice } from '@/services/woocommerceMapper';
 import {
   loadRazorpayScript,
   paymentService,
+  phonepeApi,
   razorpayApi,
   type SupportedPaymentGatewayId,
 } from '@/services/paymentService';
@@ -69,6 +70,7 @@ export default function CheckoutPage() {
   const [deliveryOption, setDeliveryOption] = useState<'standard' | 'express'>('standard');
   const [paymentMethod, setPaymentMethod] = useState<SupportedPaymentGatewayId>('cod');
   const [razorpayEnabled, setRazorpayEnabled] = useState(false);
+  const [phonepeEnabled, setPhonepeEnabled] = useState(false);
   const [pendingOrder, setPendingOrder] = useState<{ order_id: number; order_key: string } | null>(
     null
   );
@@ -80,7 +82,70 @@ export default function CheckoutPage() {
       .getConfig()
       .then((cfg) => setRazorpayEnabled(Boolean(cfg.enabled && cfg.key_id)))
       .catch(() => setRazorpayEnabled(false));
+    phonepeApi
+      .getConfig()
+      .then((cfg) => setPhonepeEnabled(Boolean(cfg.enabled)))
+      .catch(() => setPhonepeEnabled(false));
   }, []);
+
+  useEffect(() => {
+    const raw = sessionStorage.getItem('sfs_pending_phonepe_order');
+    if (!raw || searchParams.get('phonepe_return') !== '1') return;
+    let parsed: { order_id: number; order_key: string } | null = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      sessionStorage.removeItem('sfs_pending_phonepe_order');
+      return;
+    }
+    if (!parsed?.order_id || !parsed?.order_key) return;
+
+    setIsVerifyingPayment(true);
+    phonepeApi
+      .getStatus(parsed)
+      .then((res) => {
+        if (res.is_paid) {
+          sessionStorage.removeItem('sfs_pending_phonepe_order');
+          clearCart();
+          navigate('/order-success', {
+            replace: true,
+            state: {
+              order: {
+                orderId: String(res.order_id),
+                createdAt: new Date().toISOString(),
+                items: [],
+                subtotal: 0,
+                discount: 0,
+                couponDiscount: 0,
+                shipping: 0,
+                total: 0,
+                paymentMethod: 'sfs_phonepe',
+                deliveryOption: 'standard',
+                customer: { fullName: '', email: '', phone: '' },
+                shippingAddress: { line1: '', city: '', state: '', pincode: '' },
+                mode: 'cart',
+                status: 'Confirmed',
+                estimatedDeliveryLabel: '3–5 Business Days',
+                isDemo: false,
+              } satisfies OrderSummary,
+            },
+          });
+        } else {
+          setPendingOrder(parsed);
+          setPaymentMethod('sfs_phonepe');
+          setSubmitError(
+            res.status === 'FAILED'
+              ? 'PhonePe payment failed. You can retry payment for your order.'
+              : 'PhonePe payment is still pending. You can retry payment.'
+          );
+        }
+      })
+      .catch(() => {
+        setPendingOrder(parsed);
+        setSubmitError('Unable to verify PhonePe payment status. Please retry.');
+      })
+      .finally(() => setIsVerifyingPayment(false));
+  }, [searchParams, clearCart, navigate]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -136,7 +201,8 @@ export default function CheckoutPage() {
 
   const availablePayments = paymentService.getAvailableMethods(
     wcCart?.payment_methods ?? ['cod'],
-    razorpayEnabled
+    razorpayEnabled,
+    phonepeEnabled
   );
 
   const handleApplyCoupon = async () => {
@@ -250,6 +316,19 @@ export default function CheckoutPage() {
             order_key: wcResponse.order_key,
           };
         })());
+
+      if (paymentMethod === 'sfs_phonepe') {
+        setPendingOrder(activeOrder);
+        sessionStorage.setItem('sfs_pending_phonepe_order', JSON.stringify(activeOrder));
+        const returnUrl = `${window.location.origin}/checkout?phonepe_return=1`;
+        const initiated = await phonepeApi.initiate({
+          order_id: activeOrder.order_id,
+          order_key: activeOrder.order_key,
+          redirect_url: returnUrl,
+        });
+        window.location.assign(initiated.redirect_url);
+        return;
+      }
 
       if (paymentMethod === 'sfs_razorpay') {
         setPendingOrder(activeOrder);

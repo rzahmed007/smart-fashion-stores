@@ -143,7 +143,7 @@ export interface OrderSummary {
   couponCode?: string;
   shipping: number;
   total: number;
-  paymentMethod: 'cod' | 'sfs_razorpay' | 'razorpay';
+  paymentMethod: 'cod' | 'sfs_razorpay' | 'razorpay' | 'sfs_phonepe' | 'phonepe';
   deliveryOption: 'standard' | 'express';
   customer: {
     fullName: string;

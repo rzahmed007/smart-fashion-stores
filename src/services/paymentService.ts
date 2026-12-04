@@ -1,4 +1,9 @@
-export type SupportedPaymentGatewayId = 'cod' | 'razorpay' | 'sfs_razorpay' | 'phonepe';
+export type SupportedPaymentGatewayId =
+  | 'cod'
+  | 'razorpay'
+  | 'sfs_razorpay'
+  | 'phonepe'
+  | 'sfs_phonepe';
 
 export interface PaymentMethodOption {
   id: SupportedPaymentGatewayId;
@@ -54,9 +59,9 @@ const gatewayAdapters: Record<'cod' | 'razorpay' | 'phonepe', PaymentGatewayAdap
     isConfigured: () => true,
   },
   phonepe: {
-    id: 'phonepe',
+    id: 'sfs_phonepe',
     name: 'PhonePe',
-    isConfigured: () => false,
+    isConfigured: () => true,
   },
 };
 
@@ -130,10 +135,50 @@ export const razorpayApi = {
   },
 };
 
+export interface PhonePeConfigResponse {
+  enabled: boolean;
+  environment: 'uat' | 'production';
+}
+
+export interface PhonePeInitiateResponse {
+  order_id: number;
+  merchant_order_id: string;
+  redirect_url: string;
+}
+
+export interface PhonePeStatusResponse {
+  order_id: number;
+  status: string;
+  is_paid: boolean;
+}
+
+export const phonepeApi = {
+  getConfig(): Promise<PhonePeConfigResponse> {
+    return sfsPaymentRequest<PhonePeConfigResponse>('/payments/phonepe/config');
+  },
+  initiate(payload: {
+    order_id: number;
+    order_key: string;
+    redirect_url: string;
+  }): Promise<PhonePeInitiateResponse> {
+    return sfsPaymentRequest<PhonePeInitiateResponse>('/payments/phonepe/initiate', {
+      method: 'POST',
+      body: payload,
+    });
+  },
+  getStatus(payload: { order_id: number; order_key: string }): Promise<PhonePeStatusResponse> {
+    return sfsPaymentRequest<PhonePeStatusResponse>('/payments/phonepe/status', {
+      method: 'POST',
+      body: payload,
+    });
+  },
+};
+
 export const paymentService = {
   getAvailableMethods(
     wcPaymentMethods: string[],
-    razorpayBackendEnabled = false
+    razorpayBackendEnabled = false,
+    phonepeBackendEnabled = false
   ): PaymentMethodOption[] {
     const methods: PaymentMethodOption[] = [];
 
@@ -155,6 +200,19 @@ export const paymentService = {
         id: 'sfs_razorpay',
         label: 'Razorpay (UPI / Cards / NetBanking)',
         description: 'Pay securely online via Razorpay.',
+        enabled: true,
+      });
+    }
+
+    if (
+      phonepeBackendEnabled &&
+      (wcPaymentMethods.includes('sfs_phonepe') || wcPaymentMethods.includes('phonepe')) &&
+      gatewayAdapters.phonepe.isConfigured()
+    ) {
+      methods.push({
+        id: 'sfs_phonepe',
+        label: 'PhonePe (UPI / Cards / NetBanking)',
+        description: 'Pay securely online via PhonePe.',
         enabled: true,
       });
     }
