@@ -11,7 +11,8 @@ if (!defined('ABSPATH')) {
 
 function sfs_allowed_origins(): array {
     return [
-        'https://smartfashionstores.in',
+        'https://smartfashionstore.in',
+        'https://www.smartfashionstore.in',
         'http://localhost:5173',
     ];
 }
@@ -249,7 +250,7 @@ add_action('rest_api_init', function () {
                 $user = get_user_by('email', $email);
                 if (sfs_is_strict_customer($user)) {
                     add_filter('retrieve_password_message', function ($message, $key, $user_login) {
-                        $reset_url = 'https://smartfashionstores.in/forgot-password?key=' . rawurlencode($key) . '&login=' . rawurlencode($user_login);
+                        $reset_url = 'https://smartfashionstore.in/forgot-password?key=' . rawurlencode($key) . '&login=' . rawurlencode($user_login);
                         return "Reset your Smart Fashion Stores password:\n\n" . $reset_url . "\n";
                     }, 10, 3);
                     retrieve_password($email);

@@ -27,7 +27,8 @@ add_filter('rest_pre_serve_request', function (
     }
 
     $allowed_origins = [
-        'https://smartfashionstores.in',
+        'https://smartfashionstore.in',
+        'https://www.smartfashionstore.in',
         'http://localhost:5173',
     ];
 
@@ -37,6 +38,11 @@ add_filter('rest_pre_serve_request', function (
     header_remove('Access-Control-Allow-Credentials');
 
     header('Vary: Origin', false);
+
+    if (preg_match('#^/wc/store/v1/(cart|checkout)#', $route)) {
+        header('Cache-Control: private, no-store, no-cache, must-revalidate');
+        header('Pragma: no-cache');
+    }
 
     if (!in_array($origin, $allowed_origins, true)) {
         return $served;

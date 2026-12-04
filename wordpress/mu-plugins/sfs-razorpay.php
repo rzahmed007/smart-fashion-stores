@@ -21,8 +21,15 @@ function sfs_rzp_get_credentials(): array {
         ? SFS_RAZORPAY_WEBHOOK_SECRET
         : (string) ($wc_settings['webhook_secret'] ?? '');
 
+    $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+    $is_production_host = ($host === 's.smartfashionstores.in');
+    $trimmed_key_id = trim($key_id);
+    if ($is_production_host && strpos($trimmed_key_id, 'rzp_test_') === 0) {
+        return ['key_id' => '', 'key_secret' => '', 'webhook_secret' => ''];
+    }
+
     return [
-        'key_id' => trim($key_id),
+        'key_id' => $trimmed_key_id,
         'key_secret' => trim($key_secret),
         'webhook_secret' => trim($webhook_secret),
     ];

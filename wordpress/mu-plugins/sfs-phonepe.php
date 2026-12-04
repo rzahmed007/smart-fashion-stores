@@ -31,11 +31,25 @@ function sfs_ppe_get_credentials(): array {
         ? SFS_PHONEPE_WEBHOOK_PASSWORD
         : (string) ($wc_settings['webhook_password'] ?? '');
 
+    $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+    $is_production_host = ($host === 's.smartfashionstores.in');
+    $is_prod = in_array($env, ['prod', 'production', 'live'], true);
+    if ($is_production_host && !$is_prod) {
+        return [
+            'client_id' => '',
+            'client_secret' => '',
+            'client_version' => '1',
+            'is_prod' => true,
+            'webhook_username' => '',
+            'webhook_password' => '',
+        ];
+    }
+
     return [
         'client_id' => trim($client_id),
         'client_secret' => trim($client_secret),
         'client_version' => trim($client_version) ?: '1',
-        'is_prod' => in_array($env, ['prod', 'production', 'live'], true),
+        'is_prod' => $is_prod,
         'webhook_username' => trim($webhook_user),
         'webhook_password' => trim($webhook_pass),
     ];
