@@ -1,4 +1,4 @@
-export type SupportedPaymentGatewayId = 'cod' | 'razorpay' | 'phonepe';
+export type SupportedPaymentGatewayId = 'cod' | 'razorpay' | 'sfs_razorpay' | 'phonepe';
 
 export interface PaymentMethodOption {
   id: SupportedPaymentGatewayId;
@@ -13,28 +13,128 @@ export interface PaymentGatewayAdapter {
   isConfigured: () => boolean;
 }
 
-const gatewayAdapters: Record<SupportedPaymentGatewayId, PaymentGatewayAdapter> = {
+const SFS_BASE_URL = (
+  import.meta.env?.VITE_WC_STORE_URL || 'https://s.smartfashionstores.in/wp-json/wc/store/v1'
+).replace(/\/wc\/store\/v1\/?$/, '/sfs/v1');
+
+export interface RazorpayConfigResponse {
+  enabled: boolean;
+  key_id: string | null;
+}
+
+export interface RazorpayCreateOrderResponse {
+  key_id: string;
+  razorpay_order_id: string;
+  amount: number;
+  currency: string;
+  order_id: number;
+}
+
+export interface RazorpayVerifyResponse {
+  verified: boolean;
+  status: string;
+  order_id: number;
+}
+
+export interface RazorpayStatusResponse {
+  order_id: number;
+  status: string;
+  is_paid: boolean;
+}
+
+const gatewayAdapters: Record<'cod' | 'razorpay' | 'phonepe', PaymentGatewayAdapter> = {
   cod: {
     id: 'cod',
     name: 'Cash on Delivery',
     isConfigured: () => true,
   },
   razorpay: {
-    id: 'razorpay',
+    id: 'sfs_razorpay',
     name: 'Razorpay',
-    // Enabled in Phase 5 when Razorpay keys & backend webhook verification are configured.
-    isConfigured: () => false,
+    isConfigured: () => true,
   },
   phonepe: {
     id: 'phonepe',
     name: 'PhonePe',
-    // Enabled in Phase 5 when PhonePe merchant credentials & callback are configured.
     isConfigured: () => false,
   },
 };
 
+export async function loadRazorpayScript(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  if ((window as unknown as { Razorpay?: unknown }).Razorpay) return true;
+
+  return new Promise((resolve) => {
+    const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(true), { once: true });
+      existing.addEventListener('error', () => resolve(false), { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
+async function sfsPaymentRequest<T>(
+  endpoint: string,
+  options: { method?: 'GET' | 'POST'; body?: unknown } = {}
+): Promise<T> {
+  const res = await fetch(`${SFS_BASE_URL}${endpoint}`, {
+    method: options.method ?? 'GET',
+    headers: options.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    credentials: 'include',
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    cache: 'no-store',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(
+      typeof data?.message === 'string' ? data.message : `Payment request failed (${res.status})`
+    );
+  }
+  return data as T;
+}
+
+export const razorpayApi = {
+  getConfig(): Promise<RazorpayConfigResponse> {
+    return sfsPaymentRequest<RazorpayConfigResponse>('/payments/razorpay/config');
+  },
+  createOrder(payload: { order_id: number; order_key: string }): Promise<RazorpayCreateOrderResponse> {
+    return sfsPaymentRequest<RazorpayCreateOrderResponse>('/payments/razorpay/create-order', {
+      method: 'POST',
+      body: payload,
+    });
+  },
+  verifyPayment(payload: {
+    order_id: number;
+    order_key: string;
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }): Promise<RazorpayVerifyResponse> {
+    return sfsPaymentRequest<RazorpayVerifyResponse>('/payments/razorpay/verify', {
+      method: 'POST',
+      body: payload,
+    });
+  },
+  getOrderStatus(payload: { order_id: number; order_key: string }): Promise<RazorpayStatusResponse> {
+    return sfsPaymentRequest<RazorpayStatusResponse>('/payments/razorpay/status', {
+      method: 'POST',
+      body: payload,
+    });
+  },
+};
+
 export const paymentService = {
-  getAvailableMethods(wcPaymentMethods: string[]): PaymentMethodOption[] {
+  getAvailableMethods(
+    wcPaymentMethods: string[],
+    razorpayBackendEnabled = false
+  ): PaymentMethodOption[] {
     const methods: PaymentMethodOption[] = [];
 
     if (wcPaymentMethods.includes('cod') && gatewayAdapters.cod.isConfigured()) {
@@ -46,20 +146,15 @@ export const paymentService = {
       });
     }
 
-    if (wcPaymentMethods.includes('razorpay') && gatewayAdapters.razorpay.isConfigured()) {
+    if (
+      razorpayBackendEnabled &&
+      (wcPaymentMethods.includes('sfs_razorpay') || wcPaymentMethods.includes('razorpay')) &&
+      gatewayAdapters.razorpay.isConfigured()
+    ) {
       methods.push({
-        id: 'razorpay',
+        id: 'sfs_razorpay',
         label: 'Razorpay (UPI / Cards / NetBanking)',
         description: 'Pay securely online via Razorpay.',
-        enabled: true,
-      });
-    }
-
-    if (wcPaymentMethods.includes('phonepe') && gatewayAdapters.phonepe.isConfigured()) {
-      methods.push({
-        id: 'phonepe',
-        label: 'PhonePe',
-        description: 'Pay securely via PhonePe UPI.',
         enabled: true,
       });
     }

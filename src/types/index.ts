@@ -143,7 +143,7 @@ export interface OrderSummary {
   couponCode?: string;
   shipping: number;
   total: number;
-  paymentMethod: 'cod' | 'online-demo';
+  paymentMethod: 'cod' | 'sfs_razorpay' | 'razorpay';
   deliveryOption: 'standard' | 'express';
   customer: {
     fullName: string;

@@ -5,7 +5,12 @@ import { useCartStore } from '@/store/useCartStore';
 import { useCustomerStore } from '@/store/useCustomerStore';
 import { woocommerceApi } from '@/services/woocommerceApi';
 import { parseMinorUnitPrice } from '@/services/woocommerceMapper';
-import { paymentService } from '@/services/paymentService';
+import {
+  loadRazorpayScript,
+  paymentService,
+  razorpayApi,
+  type SupportedPaymentGatewayId,
+} from '@/services/paymentService';
 import type { OrderSummary } from '@/types';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
@@ -62,8 +67,20 @@ export default function CheckoutPage() {
   const [billingPincode, setBillingPincode] = useState('');
 
   const [deliveryOption, setDeliveryOption] = useState<'standard' | 'express'>('standard');
-  const [paymentMethod, setPaymentMethod] = useState<'cod'>('cod');
+  const [paymentMethod, setPaymentMethod] = useState<SupportedPaymentGatewayId>('cod');
+  const [razorpayEnabled, setRazorpayEnabled] = useState(false);
+  const [pendingOrder, setPendingOrder] = useState<{ order_id: number; order_key: string } | null>(
+    null
+  );
+  const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
   const [notes, setNotes] = useState('');
+
+  useEffect(() => {
+    razorpayApi
+      .getConfig()
+      .then((cfg) => setRazorpayEnabled(Boolean(cfg.enabled && cfg.key_id)))
+      .catch(() => setRazorpayEnabled(false));
+  }, []);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -117,7 +134,10 @@ export default function CheckoutPage() {
     ? parseMinorUnitPrice(wcCart.totals.total_price, minorUnit)
     : Math.max(0, subtotal - couponDiscount + shippingFee);
 
-  const availablePayments = paymentService.getAvailableMethods(wcCart?.payment_methods ?? ['cod']);
+  const availablePayments = paymentService.getAvailableMethods(
+    wcCart?.payment_methods ?? ['cod'],
+    razorpayEnabled
+  );
 
   const handleApplyCoupon = async () => {
     const code = couponInput.trim();
@@ -216,15 +236,127 @@ export default function CheckoutPage() {
         };
 
     try {
-      const wcResponse = await woocommerceApi.submitCheckout({
-        billing_address: billingAddressPayload,
-        shipping_address: shippingAddressPayload,
-        customer_note: notes.trim() || undefined,
-        payment_method: 'cod',
-      });
+      const activeOrder =
+        pendingOrder ??
+        (await (async () => {
+          const wcResponse = await woocommerceApi.submitCheckout({
+            billing_address: billingAddressPayload,
+            shipping_address: shippingAddressPayload,
+            customer_note: notes.trim() || undefined,
+            payment_method: paymentMethod,
+          });
+          return {
+            order_id: wcResponse.order_id,
+            order_key: wcResponse.order_key,
+          };
+        })());
+
+      if (paymentMethod === 'sfs_razorpay') {
+        setPendingOrder(activeOrder);
+        const sdkLoaded = await loadRazorpayScript();
+        if (!sdkLoaded) {
+          throw new Error('Unable to load Razorpay Checkout SDK. Please try again.');
+        }
+
+        const rzpOrder = await razorpayApi.createOrder(activeOrder);
+        const RazorpayCtor = (window as unknown as {
+          Razorpay: new (opts: Record<string, unknown>) => { open: () => void; on: (ev: string, cb: (r: unknown) => void) => void };
+        }).Razorpay;
+
+        const rzp = new RazorpayCtor({
+          key: rzpOrder.key_id,
+          amount: rzpOrder.amount,
+          currency: rzpOrder.currency,
+          name: 'Smart Fashion Stores',
+          description: `Order #${activeOrder.order_id}`,
+          order_id: rzpOrder.razorpay_order_id,
+          prefill: {
+            name: fullName.trim(),
+            email: email.trim(),
+            contact: phone.replace(/\D/g, ''),
+          },
+          handler: async (response: {
+            razorpay_payment_id: string;
+            razorpay_order_id: string;
+            razorpay_signature: string;
+          }) => {
+            setIsVerifyingPayment(true);
+            try {
+              await razorpayApi.verifyPayment({
+                order_id: activeOrder.order_id,
+                order_key: activeOrder.order_key,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              });
+              setPendingOrder(null);
+              const order: OrderSummary = {
+                orderId: String(activeOrder.order_id),
+                createdAt: new Date().toISOString(),
+                items: checkoutItems,
+                subtotal,
+                discount: catalogDiscount,
+                couponDiscount,
+                couponCode: appliedCoupon ?? undefined,
+                shipping: shippingFee,
+                total,
+                paymentMethod: 'sfs_razorpay',
+                deliveryOption,
+                customer: {
+                  fullName: fullName.trim(),
+                  email: email.trim(),
+                  phone: phone.replace(/\D/g, ''),
+                },
+                shippingAddress: {
+                  line1: line1.trim(),
+                  line2: line2.trim() || undefined,
+                  city: city.trim(),
+                  state: stateName.trim(),
+                  pincode: pincode.replace(/\D/g, ''),
+                },
+                notes: notes.trim() || undefined,
+                mode: isBuyNowMode && buyNowItem ? 'buy-now' : 'cart',
+                status: 'Confirmed',
+                estimatedDeliveryLabel: '3–5 Business Days',
+                isDemo: false,
+              };
+              setLastOrder(order);
+              if (isBuyNowMode && buyNowItem) clearBuyNowItem();
+              else clearCart();
+              navigate('/order-success', { replace: true, state: { order } });
+            } catch (verifyErr) {
+              setSubmitError(
+                verifyErr instanceof Error
+                  ? verifyErr.message
+                  : 'Payment verification failed. Please retry or contact support.'
+              );
+              submittedRef.current = false;
+              setIsSubmitting(false);
+            } finally {
+              setIsVerifyingPayment(false);
+            }
+          },
+          modal: {
+            ondismiss: () => {
+              setSubmitError('Payment was cancelled. You can retry payment for your order.');
+              submittedRef.current = false;
+              setIsSubmitting(false);
+            },
+          },
+        });
+
+        rzp.on('payment.failed', () => {
+          setSubmitError('Payment failed. Please try again or choose Cash on Delivery.');
+          submittedRef.current = false;
+          setIsSubmitting(false);
+        });
+
+        rzp.open();
+        return;
+      }
 
       const order: OrderSummary = {
-        orderId: String(wcResponse.order_id),
+        orderId: String(activeOrder.order_id),
         createdAt: new Date().toISOString(),
         items: checkoutItems,
         subtotal,
@@ -600,31 +732,37 @@ export default function CheckoutPage() {
             {/* Payment Option & Order Notes */}
             <div className="bg-white border border-border rounded-[4px] p-5 sm:p-6 space-y-4">
               <h2 className="font-serif text-2xl font-medium text-ink">4. Payment Method</h2>
+              {isVerifyingPayment && (
+                <div className="p-3 rounded-[4px] bg-ivory border border-border text-xs font-sans text-ink">
+                  Verifying your Razorpay payment with WooCommerce...
+                </div>
+              )}
               <div className="space-y-3">
-                <label
-                  className={cn(
-                    'flex items-start gap-3 p-4 rounded-[4px] border cursor-pointer transition-colors',
-                    paymentMethod === 'cod'
-                      ? 'border-brand-green bg-ivory/70'
-                      : 'border-border bg-white'
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    checked={paymentMethod === 'cod'}
-                    onChange={() => setPaymentMethod('cod')}
-                    className="mt-1 accent-brand-green"
-                  />
-                  <div>
-                    <p className="font-sans text-sm font-semibold text-ink">
-                      Cash on Delivery
-                    </p>
-                    <p className="font-sans text-xs text-ink-secondary mt-0.5">
-                      Pay in cash or UPI upon delivery.
-                    </p>
-                  </div>
-                </label>
+                {availablePayments.map((method) => (
+                  <label
+                    key={method.id}
+                    className={cn(
+                      'flex items-start gap-3 p-4 rounded-[4px] border cursor-pointer transition-colors',
+                      paymentMethod === method.id
+                        ? 'border-brand-green bg-ivory/70'
+                        : 'border-border bg-white'
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      checked={paymentMethod === method.id}
+                      onChange={() => setPaymentMethod(method.id)}
+                      className="mt-1 accent-brand-green"
+                    />
+                    <div>
+                      <p className="font-sans text-sm font-semibold text-ink">{method.label}</p>
+                      <p className="font-sans text-xs text-ink-secondary mt-0.5">
+                        {method.description}
+                      </p>
+                    </div>
+                  </label>
+                ))}
               </div>
 
               <div className="pt-2">
