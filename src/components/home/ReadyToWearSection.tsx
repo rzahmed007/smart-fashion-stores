@@ -1,13 +1,6 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import {
-  motion,
-  useAnimationControls,
-  useInView,
-  useScroll,
-  useSpring,
-  useTransform,
-} from 'framer-motion';
+import { motion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
 import { COLLECTIONS } from '@/data/catalog';
 import { Button } from '@/components/ui/Button';
@@ -15,8 +8,8 @@ import { InteractiveCard } from '@/components/ui/InteractiveCard';
 import {
   EDITORIAL_EASE,
   EditorialCampaignMedia,
+  useReplayableEditorialScroll,
 } from '@/components/home/EditorialScrollPrimitives';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 const RTW_QUICK_LINKS = [
   { label: 'Kurta & Palazzo Sets', to: '/category/ready-to-wear?style=palazzo' },
@@ -27,56 +20,22 @@ const RTW_QUICK_LINKS = [
 export function ReadyToWearSection() {
   const rtw = COLLECTIONS[1];
   const sectionRef = React.useRef<HTMLElement>(null);
-  const controls = useAnimationControls();
-  const isActiveRef = React.useRef(false);
 
-  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const isDesktop = useMediaQuery('(min-width: 1024px)');
-  const isTablet = useMediaQuery('(min-width: 640px)');
-
-  // Dual-observer hysteresis: enter at >=25% visible, reset only after leaving 100% off-screen (0% flicker)
-  const isInEntryZone = useInView(sectionRef, { once: false, amount: 0.25 });
-  const isAnyPartVisible = useInView(sectionRef, { once: false, amount: 'some' });
-
-  const [ioUnsupported] = React.useState(
-    () => typeof window !== 'undefined' && typeof IntersectionObserver === 'undefined'
-  );
-
-  React.useEffect(() => {
-    if (reducedMotion || ioUnsupported) {
-      isActiveRef.current = true;
-      controls.set('visible');
-      return;
-    }
-
-    if (isInEntryZone && !isActiveRef.current) {
-      isActiveRef.current = true;
-      controls.set('hidden');
-      controls.start('visible');
-    } else if (!isAnyPartVisible && isActiveRef.current) {
-      isActiveRef.current = false;
-      controls.stop();
-      controls.set('hidden');
-    }
-  }, [isInEntryZone, isAnyPartVisible, reducedMotion, ioUnsupported, controls]);
-
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start end', 'end start'],
+  const {
+    controls,
+    smoothParallaxY,
+    reducedMotion,
+    isDesktop,
+    isTablet,
+    splitOffset,
+    staggerStep,
+    initialState,
+    animateTarget,
+  } = useReplayableEditorialScroll(sectionRef, {
+    entryAmount: 0.25,
+    desktopParallax: 13,
+    tabletParallax: 8,
   });
-
-  const parallaxMax = isDesktop ? 13 : isTablet ? 8 : 0;
-  const rawParallaxY = useTransform(scrollYProgress, [0, 1], [-parallaxMax, parallaxMax]);
-  const smoothParallaxY = useSpring(rawParallaxY, {
-    stiffness: 120,
-    damping: 26,
-    mass: 0.4,
-  });
-
-  const splitOffset = reducedMotion ? 0 : isDesktop ? 30 : isTablet ? 14 : 0;
-  const staggerStep = isTablet ? 0.12 : 0.08;
-  const initialState = reducedMotion || ioUnsupported ? 'visible' : 'hidden';
-  const animateTarget = reducedMotion || ioUnsupported ? 'visible' : controls;
 
   return (
     <section
@@ -264,3 +223,4 @@ export function ReadyToWearSection() {
     </section>
   );
 }
+

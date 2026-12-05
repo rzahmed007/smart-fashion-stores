@@ -1,16 +1,103 @@
 import * as React from 'react';
 import {
   motion,
+  useAnimationControls,
+  useInView,
   useMotionTemplate,
   useMotionValue,
+  useScroll,
   useSpring,
   useTransform,
   type AnimationControls,
 } from 'framer-motion';
 import { use3DCard } from '@/components/ui/InteractiveCard';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/utils/cn';
 
 export const EDITORIAL_EASE = [0.22, 1, 0.36, 1] as const;
+
+export interface ReplayableEditorialScrollOptions {
+  entryAmount?: number;
+  desktopParallax?: number;
+  tabletParallax?: number;
+}
+
+/**
+ * Shared scroll-replay controller for split-screen editorial campaign sections.
+ * Triggers entrance animations at ~25% visibility (never `once: true`) and resets cleanly
+ * only after the section exits 100% off-screen (`amount: 'some'`) to prevent exit flicker.
+ */
+export function useReplayableEditorialScroll(
+  sectionRef: React.RefObject<HTMLElement | null>,
+  {
+    entryAmount = 0.25,
+    desktopParallax = 14,
+    tabletParallax = 8,
+  }: ReplayableEditorialScrollOptions = {}
+) {
+  const controls = useAnimationControls();
+  const isActiveRef = React.useRef(false);
+
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const isTablet = useMediaQuery('(min-width: 640px)');
+
+  const isInEntryZone = useInView(sectionRef, { once: false, amount: entryAmount });
+  const isAnyPartVisible = useInView(sectionRef, { once: false, amount: 'some' });
+
+  const [ioUnsupported] = React.useState(
+    () => typeof window !== 'undefined' && typeof IntersectionObserver === 'undefined'
+  );
+
+  React.useEffect(() => {
+    if (reducedMotion || ioUnsupported) {
+      isActiveRef.current = true;
+      controls.set('visible');
+      return;
+    }
+
+    if (isInEntryZone && !isActiveRef.current) {
+      isActiveRef.current = true;
+      controls.start('visible');
+    } else if (!isAnyPartVisible && isActiveRef.current) {
+      isActiveRef.current = false;
+      controls.stop();
+      controls.set('hidden');
+    }
+  }, [isInEntryZone, isAnyPartVisible, reducedMotion, ioUnsupported, controls]);
+
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start end', 'end start'],
+  });
+
+  const parallaxMax = isDesktop ? desktopParallax : isTablet ? tabletParallax : 0;
+  const rawParallaxY = useTransform(scrollYProgress, [0, 1], [-parallaxMax, parallaxMax]);
+  const smoothParallaxY = useSpring(rawParallaxY, {
+    stiffness: 120,
+    damping: 26,
+    mass: 0.4,
+  });
+
+  const splitOffset = reducedMotion ? 0 : isDesktop ? 30 : isTablet ? 14 : 0;
+  const staggerStep = isTablet ? 0.12 : 0.08;
+  const initialState: 'visible' | 'hidden' =
+    reducedMotion || ioUnsupported ? 'visible' : 'hidden';
+  const animateTarget: 'visible' | AnimationControls =
+    reducedMotion || ioUnsupported ? 'visible' : controls;
+
+  return {
+    controls,
+    smoothParallaxY,
+    reducedMotion,
+    isDesktop,
+    isTablet,
+    splitOffset,
+    staggerStep,
+    initialState,
+    animateTarget,
+  };
+}
 
 export interface EditorialCampaignMediaProps {
   src: string;

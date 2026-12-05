@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useInView, useScroll, useSpring, useTransform } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
 import { COLLECTIONS } from '@/data/catalog';
 import { Button } from '@/components/ui/Button';
@@ -9,38 +9,28 @@ import {
   EDITORIAL_EASE,
   EditorialCampaignMedia,
   MagneticButtonWrap,
+  useReplayableEditorialScroll,
 } from '@/components/home/EditorialScrollPrimitives';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 export function SignatureCollectionSection() {
   const signature = COLLECTIONS[0];
   const sectionRef = React.useRef<HTMLElement>(null);
 
-  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const isDesktop = useMediaQuery('(min-width: 1024px)');
-  const isTablet = useMediaQuery('(min-width: 640px)');
-
-  const inView = useInView(sectionRef, { once: true, amount: 0.22 });
-  const [ioUnsupported] = React.useState(
-    () => typeof window !== 'undefined' && typeof IntersectionObserver === 'undefined'
-  );
-  const hasEntered = reducedMotion || ioUnsupported || inView;
-
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start end', 'end start'],
+  const {
+    controls,
+    smoothParallaxY,
+    reducedMotion,
+    isDesktop,
+    isTablet,
+    splitOffset,
+    staggerStep,
+    initialState,
+    animateTarget,
+  } = useReplayableEditorialScroll(sectionRef, {
+    entryAmount: 0.25,
+    desktopParallax: 14,
+    tabletParallax: 8,
   });
-
-  const parallaxMax = isDesktop ? 14 : isTablet ? 8 : 0;
-  const rawParallaxY = useTransform(scrollYProgress, [0, 1], [-parallaxMax, parallaxMax]);
-  const smoothParallaxY = useSpring(rawParallaxY, {
-    stiffness: 120,
-    damping: 26,
-    mass: 0.4,
-  });
-
-  const splitOffset = reducedMotion ? 0 : isDesktop ? 30 : isTablet ? 14 : 0;
-  const staggerStep = isTablet ? 0.12 : 0.08;
 
   return (
     <section
@@ -53,12 +43,12 @@ export function SignatureCollectionSection() {
           {/* Left Column: Coordinated Split-Screen Entry + 3D Showcase + Clip-Path Reveal + Parallax */}
           <motion.div
             className="lg:col-span-7 will-change-transform"
-            initial={reducedMotion ? false : { x: -splitOffset, opacity: isTablet ? 1 : 0 }}
-            animate={
-              hasEntered
-                ? { x: 0, opacity: 1 }
-                : { x: -splitOffset, opacity: isTablet ? 1 : 0 }
-            }
+            initial={initialState}
+            animate={animateTarget}
+            variants={{
+              hidden: { x: -splitOffset, opacity: isTablet ? 1 : 0 },
+              visible: { x: 0, opacity: 1 },
+            }}
             transition={{
               duration: reducedMotion ? 0.01 : isDesktop ? 1.1 : 0.85,
               ease: EDITORIAL_EASE,
@@ -74,7 +64,7 @@ export function SignatureCollectionSection() {
                   src={signature.image}
                   alt={signature.name}
                   aspectClassName="aspect-[16/10]"
-                  hasEntered={hasEntered}
+                  controls={controls}
                   reducedMotion={reducedMotion}
                   isDesktop={isDesktop}
                   isTablet={isTablet}
@@ -87,21 +77,29 @@ export function SignatureCollectionSection() {
           {/* Right Column: Coordinated Split-Screen Entry + Staggered Editorial Copy */}
           <motion.div
             className="lg:col-span-5 space-y-5 will-change-transform"
-            initial={reducedMotion ? false : { x: splitOffset }}
-            animate={hasEntered ? { x: 0 } : { x: splitOffset }}
+            initial={initialState}
+            animate={animateTarget}
+            variants={{
+              hidden: { x: splitOffset },
+              visible: { x: 0 },
+            }}
             transition={{
               duration: reducedMotion ? 0.01 : isDesktop ? 1.0 : 0.75,
               ease: EDITORIAL_EASE,
             }}
           >
-            {/* 1. Collection Label */}
+            {/* 1. SIGNATURE COLLECTION 2026 Label */}
             <motion.p
               className="typo-label text-xs text-brand-secondary"
-              initial={reducedMotion ? false : { opacity: 0, y: 14 }}
-              animate={hasEntered ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
+              initial={initialState}
+              animate={animateTarget}
+              variants={{
+                hidden: { opacity: 0, y: 14 },
+                visible: { opacity: 1, y: 0 },
+              }}
               transition={{
                 duration: reducedMotion ? 0.01 : 0.6,
-                delay: reducedMotion ? 0 : staggerStep * 0.8,
+                delay: reducedMotion ? 0 : staggerStep * 0.7,
                 ease: EDITORIAL_EASE,
               }}
             >
@@ -116,13 +114,15 @@ export function SignatureCollectionSection() {
               <span className="block overflow-hidden py-1 -my-1">
                 <motion.span
                   className="block will-change-transform"
-                  initial={reducedMotion ? false : { y: '105%', opacity: 0.15 }}
-                  animate={
-                    hasEntered ? { y: '0%', opacity: 1 } : { y: '105%', opacity: 0.15 }
-                  }
+                  initial={initialState}
+                  animate={animateTarget}
+                  variants={{
+                    hidden: { y: '105%', opacity: 0.15 },
+                    visible: { y: '0%', opacity: 1 },
+                  }}
                   transition={{
                     duration: reducedMotion ? 0.01 : 0.8,
-                    delay: reducedMotion ? 0 : staggerStep * 1.8,
+                    delay: reducedMotion ? 0 : staggerStep * 1.7,
                     ease: EDITORIAL_EASE,
                   }}
                 >
@@ -134,11 +134,15 @@ export function SignatureCollectionSection() {
             {/* 3. Description */}
             <motion.p
               className="typo-body text-sm sm:text-base text-ink-secondary"
-              initial={reducedMotion ? false : { opacity: 0, y: 16 }}
-              animate={hasEntered ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
+              initial={initialState}
+              animate={animateTarget}
+              variants={{
+                hidden: { opacity: 0, y: 16 },
+                visible: { opacity: 1, y: 0 },
+              }}
               transition={{
                 duration: reducedMotion ? 0.01 : 0.65,
-                delay: reducedMotion ? 0 : staggerStep * 2.9,
+                delay: reducedMotion ? 0 : staggerStep * 2.8,
                 ease: EDITORIAL_EASE,
               }}
             >
@@ -148,15 +152,15 @@ export function SignatureCollectionSection() {
             {/* 4 & 5. Primary & Secondary CTAs */}
             <div className="pt-2 flex flex-wrap items-center gap-3">
               <motion.div
-                initial={reducedMotion ? false : { opacity: 0, y: 14, scale: 0.97 }}
-                animate={
-                  hasEntered
-                    ? { opacity: 1, y: 0, scale: 1 }
-                    : { opacity: 0, y: 14, scale: 0.97 }
-                }
+                initial={initialState}
+                animate={animateTarget}
+                variants={{
+                  hidden: { opacity: 0, y: 14, scale: 0.97 },
+                  visible: { opacity: 1, y: 0, scale: 1 },
+                }}
                 transition={{
                   duration: reducedMotion ? 0.01 : 0.55,
-                  delay: reducedMotion ? 0 : staggerStep * 4.0,
+                  delay: reducedMotion ? 0 : staggerStep * 3.9,
                   ease: EDITORIAL_EASE,
                 }}
               >
@@ -179,15 +183,15 @@ export function SignatureCollectionSection() {
               </motion.div>
 
               <motion.div
-                initial={reducedMotion ? false : { opacity: 0, y: 12, scale: 0.97 }}
-                animate={
-                  hasEntered
-                    ? { opacity: 1, y: 0, scale: 1 }
-                    : { opacity: 0, y: 12, scale: 0.97 }
-                }
+                initial={initialState}
+                animate={animateTarget}
+                variants={{
+                  hidden: { opacity: 0, y: 12, scale: 0.97 },
+                  visible: { opacity: 1, y: 0, scale: 1 },
+                }}
                 transition={{
                   duration: reducedMotion ? 0.01 : 0.55,
-                  delay: reducedMotion ? 0 : staggerStep * 5.0,
+                  delay: reducedMotion ? 0 : staggerStep * 4.9,
                   ease: EDITORIAL_EASE,
                 }}
               >
