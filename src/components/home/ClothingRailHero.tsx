@@ -636,13 +636,13 @@ export function ClothingRailHero({
         {/* A. Editorial Introductory Header */}
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3.5 lg:gap-8">
           <div className="max-w-2xl min-w-0">
-            <p className="font-sans text-[11px] sm:text-xs font-medium uppercase tracking-[0.22em] text-brand-secondary">
+            <p className="typo-label text-[11px] sm:text-xs text-brand-secondary">
               {eyebrow}
             </p>
-            <h1 className="mt-1.5 font-serif text-[28px] sm:text-[40px] lg:text-[44px] font-medium leading-[1.06] tracking-[-0.015em] text-ink">
+            <h1 className="mt-1.5 typo-hero text-[30px] sm:text-[42px] lg:text-[48px] text-ink">
               {headline}
             </h1>
-            <p className="mt-2 font-sans text-[13px] sm:text-[15px] leading-relaxed text-ink-secondary max-w-xl">
+            <p className="mt-2 typo-body text-[13.5px] sm:text-[15px] text-ink-secondary max-w-xl">
               {description}
             </p>
           </div>
@@ -668,12 +668,12 @@ export function ClothingRailHero({
           className="relative mt-4 sm:mt-6"
         >
           {/* Subtle boutique guidance bar */}
-          <div className="mb-2.5 flex items-center justify-between text-[11px] font-sans text-ink-secondary/85 px-1">
-            <span className="inline-flex items-center gap-1.5 uppercase tracking-[0.16em]">
+          <div className="mb-2.5 flex items-center justify-between text-[10.5px] text-ink-secondary/90 px-1">
+            <span className="inline-flex items-center gap-1.5 typo-label tracking-[0.14em]">
               <MoveHorizontal className="w-3.5 h-3.5 text-brand-secondary" aria-hidden="true" />
               <span>Drag rail or select an ensemble</span>
             </span>
-            <span className="hidden sm:inline font-sans text-[11px] tracking-[0.12em] text-ink-secondary">
+            <span className="hidden sm:inline typo-label text-[10.5px] tracking-[0.12em] text-ink-secondary">
               {railProducts.length} Curated Silhouettes
             </span>
           </div>
@@ -695,7 +695,7 @@ export function ClothingRailHero({
                 ref={cursorPillRef}
                 aria-hidden="true"
                 style={{ opacity: 0, willChange: 'transform, opacity' }}
-                className="pointer-events-none absolute top-0 left-0 z-[60] rounded-full bg-brand-green/92 px-2.5 py-1 text-[9.5px] font-sans font-medium uppercase tracking-[0.16em] text-ivory shadow-[0_6px_16px_rgba(38,53,31,0.22)] border border-[#C59E54]/60 transition-opacity duration-200 whitespace-nowrap"
+                className="pointer-events-none absolute top-0 left-0 z-[60] rounded-full bg-brand-green/92 px-2.5 py-1 text-[9.5px] typo-label tracking-[0.14em] text-ivory shadow-[0_6px_16px_rgba(38,53,31,0.22)] border border-[#C59E54]/60 transition-opacity duration-200 whitespace-nowrap"
               >
                 Drag to Explore
               </div>
@@ -878,7 +878,7 @@ export function ClothingRailHero({
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                   <Link
                     to={`/category/${activeProduct.categorySlug}`}
-                    className="font-sans text-[11px] font-medium uppercase tracking-[0.18em] text-brand-secondary hover:text-brand-green transition-colors"
+                    className="typo-label text-[11px] tracking-[0.16em] text-brand-secondary hover:text-brand-green transition-colors"
                   >
                     {activeProduct.category}
                   </Link>
@@ -889,13 +889,13 @@ export function ClothingRailHero({
                     {activeProduct.fabric}
                   </span>
                   {activeProduct.badge && (
-                    <span className="px-2 py-0.5 rounded-[2px] bg-white border border-border font-sans text-[10px] font-medium uppercase tracking-[0.12em] text-brand-green">
+                    <span className="px-2 py-0.5 rounded-[2px] bg-white border border-border typo-label text-[9.5px] tracking-[0.12em] text-brand-green">
                       {activeProduct.badge}
                     </span>
                   )}
                 </div>
 
-                <h2 className="font-serif text-[24px] sm:text-[28px] font-medium leading-[1.15] text-ink">
+                <h2 className="typo-product-title text-[24px] sm:text-[28px] text-ink">
                   <Link
                     to={`/product/${activeProduct.slug}`}
                     className="hover:text-brand-green transition-colors"

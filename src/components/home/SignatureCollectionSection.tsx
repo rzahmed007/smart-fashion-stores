@@ -31,13 +31,13 @@ export function SignatureCollectionSection() {
 
           {/* Editorial Copy */}
           <div className="lg:col-span-5 space-y-5">
-            <p className="font-sans text-xs font-medium uppercase tracking-[0.22em] text-brand-secondary">
+            <p className="typo-label text-xs text-brand-secondary">
               {signature.tagline}
             </p>
-            <h2 className="font-serif text-[32px] sm:text-[40px] lg:text-[44px] font-medium leading-[1.1] text-ink">
+            <h2 className="typo-heading text-[32px] sm:text-[40px] lg:text-[44px] text-ink">
               {signature.name}
             </h2>
-            <p className="font-sans text-sm sm:text-base leading-relaxed text-ink-secondary">
+            <p className="typo-body text-sm sm:text-base text-ink-secondary">
               {signature.description}
             </p>
 

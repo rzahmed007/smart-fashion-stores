@@ -118,7 +118,7 @@ function FloatingCursorBadge({ label }: { label: string }) {
         scale: isHovered ? 1 : 0.85,
       }}
       transition={{ duration: 0.18, ease: 'easeOut' }}
-      className="pointer-events-none absolute top-0 left-0 z-30 rounded-full bg-brand-green px-3 py-1 font-sans text-[9.5px] font-medium uppercase tracking-[0.18em] text-ivory border border-[#C59E54]/80 shadow-[0_6px_16px_rgba(38,63,18,0.28)] whitespace-nowrap"
+      className="pointer-events-none absolute top-0 left-0 z-30 rounded-full bg-brand-green px-3 py-1 typo-label text-[9.5px] tracking-[0.15em] text-ivory border border-[#C59E54]/80 shadow-[0_6px_16px_rgba(38,63,18,0.28)] whitespace-nowrap"
     >
       {label}
     </motion.div>

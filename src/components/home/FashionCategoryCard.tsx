@@ -82,10 +82,10 @@ export function FashionCategoryCard({
           {/* Editorial Category Footer */}
           <div className="px-3.5 py-3 sm:px-5 sm:py-4 flex items-center justify-between gap-3 bg-white rounded-b-[4px] border-t border-border/60">
             <InteractiveCardItem translateZ={24} translateYHover={-2} className="min-w-0">
-              <h3 className="font-serif text-[17px] sm:text-[20px] lg:text-[22px] font-medium leading-tight text-ink truncate transition-colors duration-200 group-hover:text-brand-green">
+              <h3 className="typo-product-title text-[18px] sm:text-[21px] lg:text-[23px] text-ink truncate transition-colors duration-200 group-hover:text-brand-green">
                 {title}
               </h3>
-              <p className="mt-0.5 font-sans text-[11px] sm:text-xs text-ink-secondary tracking-[0.03em]">
+              <p className="mt-0.5 font-sans text-[11px] sm:text-xs text-ink-secondary tracking-[0.02em]">
                 {formattedCount}
               </p>
             </InteractiveCardItem>

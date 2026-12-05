@@ -249,10 +249,10 @@ export default function ShopPage({ mode }: ShopPageProps) {
         {/* Page Header + Inline Search */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-border">
           <div className="max-w-2xl">
-            <h1 className="font-serif text-[30px] sm:text-[38px] lg:text-[44px] font-medium leading-[1.1] text-ink">
+            <h1 className="typo-heading text-[30px] sm:text-[38px] lg:text-[44px] text-ink">
               {pageTitle}
             </h1>
-            <p className="mt-2 font-sans text-sm sm:text-[15px] text-ink-secondary">
+            <p className="mt-2 typo-body text-sm sm:text-[15px] text-ink-secondary">
               {pageDescription}
             </p>
           </div>

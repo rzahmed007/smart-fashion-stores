@@ -13,6 +13,17 @@
   --color-secondary-text: #6B7165;
   --radius-sm: 4px;
   --radius-md: 6px;
+
+  /* Typography System Tokens */
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-label: 'Marcellus', 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  --text-hero-tracking: -0.015em;
+  --text-heading-tracking: -0.01em;
+  --text-label-tracking: 0.16em;
+  --text-nav-tracking: 0.04em;
+  --text-button-tracking: 0.04em;
 }
 
 @layer base {
@@ -20,26 +31,76 @@
     scroll-behavior: smooth;
     background-color: #FAF9F0;
     color: #26351F;
-    font-family: 'Jost', Inter, system-ui, sans-serif;
+    font-family: var(--font-sans);
     overflow-x: clip;
   }
 
   body {
     background-color: #FAF9F0;
     color: #26351F;
+    font-family: var(--font-sans);
+    line-height: 1.6;
     overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   h1, h2, h3, h4, .font-editorial {
-    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-family: var(--font-display);
+    font-weight: 500;
   }
 
   /* Accessible focus ring matching brand dark green */
   :focus-visible {
     outline: 2px solid #263F12;
     outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .typo-hero {
+    font-family: var(--font-display);
+    font-weight: 400;
+    line-height: 1.05;
+    letter-spacing: var(--text-hero-tracking);
+  }
+
+  .typo-heading {
+    font-family: var(--font-display);
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: var(--text-heading-tracking);
+  }
+
+  .typo-product-title {
+    font-family: var(--font-display);
+    font-weight: 500;
+    line-height: 1.24;
+  }
+
+  .typo-label {
+    font-family: var(--font-label);
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: var(--text-label-tracking);
+  }
+
+  .typo-nav {
+    font-family: var(--font-label);
+    font-weight: 400;
+    letter-spacing: var(--text-nav-tracking);
+  }
+
+  .typo-body {
+    font-family: var(--font-sans);
+    font-weight: 400;
+    line-height: 1.6;
+  }
+
+  .typo-button {
+    font-family: var(--font-sans);
+    font-weight: 500;
+    letter-spacing: var(--text-button-tracking);
   }
 }
 

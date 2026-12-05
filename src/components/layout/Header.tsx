@@ -88,7 +88,7 @@ export function Header() {
                   onClick={() => setActiveMega(null)}
                   className={({ isActive }) =>
                     cn(
-                      'inline-flex items-center gap-1 font-sans text-[12.5px] xl:text-[14px] font-medium tracking-[0.03em] transition-colors whitespace-nowrap',
+                      'inline-flex items-center gap-1 typo-nav text-[13px] xl:text-[14.5px] transition-colors whitespace-nowrap',
                       isActive
                         ? 'text-brand-green underline underline-offset-8 decoration-brand-green decoration-2'
                         : 'text-ink hover:text-brand-green'
@@ -177,7 +177,7 @@ export function Header() {
             <div className="col-span-7 grid grid-cols-2 gap-8">
               {activeMega.columns.map((col) => (
                 <div key={col.heading}>
-                  <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-secondary mb-3.5">
+                  <p className="typo-label text-[11px] text-brand-secondary mb-3.5">
                     {col.heading}
                   </p>
                   <ul className="space-y-2.5">
@@ -212,7 +212,7 @@ export function Header() {
                     />
                   </div>
                   <div>
-                    <span className="font-sans text-[10px] uppercase tracking-[0.18em] text-brand-secondary">
+                    <span className="typo-label text-[10px] text-brand-secondary">
                       Featured Edit
                     </span>
                     <h4 className="mt-1 font-serif text-xl font-medium text-ink">
@@ -221,7 +221,7 @@ export function Header() {
                     <p className="mt-1 font-sans text-xs text-ink-secondary">
                       {activeMega.featuredSubtitle}
                     </p>
-                    <span className="mt-3 inline-flex items-center gap-1 font-sans text-xs font-medium uppercase tracking-[0.12em] text-brand-green">
+                    <span className="mt-3 inline-flex items-center gap-1 typo-label text-[11px] tracking-[0.12em] text-brand-green">
                       Explore Edit <ChevronRight className="w-3.5 h-3.5" />
                     </span>
                   </div>

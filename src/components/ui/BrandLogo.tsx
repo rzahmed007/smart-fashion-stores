@@ -61,7 +61,7 @@ export function BrandLogo({
       <div className="flex flex-col">
         <span
           className={cn(
-            'font-serif text-[20px] sm:text-[22px] font-semibold tracking-[0.06em] uppercase leading-none',
+            'font-display text-[20px] sm:text-[22px] font-medium tracking-[0.06em] uppercase leading-none',
             isLight ? 'text-ivory' : 'text-brand-green'
           )}
         >
@@ -69,7 +69,7 @@ export function BrandLogo({
         </span>
         <span
           className={cn(
-            'font-sans text-[10px] tracking-[0.26em] uppercase mt-1 leading-none',
+            'font-label text-[10px] tracking-[0.22em] uppercase mt-1 leading-none',
             isLight ? 'text-ivory/80' : 'text-ink-secondary'
           )}
         >

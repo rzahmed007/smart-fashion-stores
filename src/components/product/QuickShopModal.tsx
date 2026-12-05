@@ -97,10 +97,10 @@ export function QuickShopModal() {
             <div className="md:col-span-7 p-5 sm:p-7 flex flex-col justify-between gap-5">
               <div className="space-y-4">
                 <div>
-                  <p className="font-sans text-[11px] uppercase tracking-[0.16em] text-brand-secondary">
+                  <p className="typo-label text-[11px] tracking-[0.14em] text-brand-secondary">
                     {quickShopProduct.category} · {quickShopProduct.sku}
                   </p>
-                  <Dialog.Title className="mt-1 font-serif text-2xl sm:text-[28px] font-medium leading-[1.15] text-ink pr-8">
+                  <Dialog.Title className="mt-1 typo-product-title text-2xl sm:text-[28px] text-ink pr-8">
                     {quickShopProduct.name}
                   </Dialog.Title>
                   <Dialog.Description className="mt-1 font-sans text-xs text-ink-secondary">

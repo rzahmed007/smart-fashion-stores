@@ -19,13 +19,13 @@ export function ReadyToWearSection() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           {/* Copy & Direct Shopping Links */}
           <div className="lg:col-span-5 order-2 lg:order-1 space-y-5">
-            <p className="font-sans text-xs font-medium uppercase tracking-[0.22em] text-brand-secondary">
+            <p className="typo-label text-xs text-brand-secondary">
               {rtw.tagline}
             </p>
-            <h2 className="font-serif text-[32px] sm:text-[40px] lg:text-[44px] font-medium leading-[1.1] text-ink">
+            <h2 className="typo-heading text-[32px] sm:text-[40px] lg:text-[44px] text-ink">
               {rtw.name}
             </h2>
-            <p className="font-sans text-sm sm:text-base leading-relaxed text-ink-secondary">
+            <p className="typo-body text-sm sm:text-base text-ink-secondary">
               {rtw.description}
             </p>
 

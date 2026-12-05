@@ -90,7 +90,7 @@ export function Footer() {
 
           {/* Shop Categories */}
           <div className="lg:col-span-3">
-            <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.18em] text-ivory/90 mb-4">
+            <h3 className="typo-label text-xs text-ivory/90 mb-4">
               Shop Categories
             </h3>
             <ul className="space-y-2.5">
@@ -109,7 +109,7 @@ export function Footer() {
 
           {/* Customer Care */}
           <div className="lg:col-span-2">
-            <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.18em] text-ivory/90 mb-4">
+            <h3 className="typo-label text-xs text-ivory/90 mb-4">
               Customer Care
             </h3>
             <ul className="space-y-2.5">
@@ -128,7 +128,7 @@ export function Footer() {
 
           {/* Policies */}
           <div className="lg:col-span-3">
-            <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.18em] text-ivory/90 mb-4">
+            <h3 className="typo-label text-xs text-ivory/90 mb-4">
               Policies & Terms
             </h3>
             <ul className="space-y-2.5">

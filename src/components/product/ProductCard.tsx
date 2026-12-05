@@ -55,7 +55,7 @@ export function ProductCard({ product, priorityImage = false }: ProductCardProps
           {product.badge && (
             <span
               className={cn(
-                'pointer-events-none absolute top-2.5 left-2.5 z-20 px-2.5 py-1 rounded-[2px] font-sans text-[10px] font-medium uppercase tracking-[0.14em]',
+                'pointer-events-none absolute top-2.5 left-2.5 z-20 px-2.5 py-1 rounded-[2px] typo-label text-[9.5px] tracking-[0.12em]',
                 product.badge === 'Best Seller'
                   ? 'bg-brand-green text-white'
                   : 'bg-ivory/95 text-brand-green border border-border'
@@ -100,12 +100,12 @@ export function ProductCard({ product, priorityImage = false }: ProductCardProps
         {/* Product Metadata (subtle 3D lift while keeping interactive swatches independent) */}
         <div className="flex flex-1 flex-col justify-between p-3 sm:p-4 gap-2.5 bg-white rounded-b-[4px]">
           <InteractiveCardItem translateZ={12} translateYHover={-1}>
-            <p className="font-sans text-[11px] uppercase tracking-[0.12em] text-ink-secondary truncate">
+            <p className="typo-label text-[10px] tracking-[0.14em] text-ink-secondary truncate">
               {product.category}
             </p>
             <Link
               to={`/product/${product.slug}`}
-              className="mt-1 block font-serif text-[16px] sm:text-[18px] font-medium leading-[1.28] text-ink hover:text-brand-green transition-colors line-clamp-2"
+              className="mt-1 block typo-product-title text-[16.5px] sm:text-[18.5px] text-ink hover:text-brand-green transition-colors line-clamp-2"
             >
               {product.name}
             </Link>

@@ -26,7 +26,7 @@ export function TestimonialsSection() {
                       <Star key={idx} className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
                     ))}
                   </div>
-                  <span className="px-2 py-0.5 rounded-[2px] bg-ivory border border-border font-sans text-[10px] uppercase tracking-[0.12em] text-ink-secondary">
+                  <span className="px-2 py-0.5 rounded-[2px] bg-ivory border border-border typo-label text-[9.5px] tracking-[0.12em] text-ink-secondary">
                     Sample Review
                   </span>
                 </div>

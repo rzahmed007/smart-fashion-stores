@@ -31,12 +31,12 @@ export function WhatsAppSubscriptionSection() {
       <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
         <div className="bg-white border border-border rounded-[6px] px-5 py-8 sm:px-10 sm:py-12">
           <div className="mx-auto max-w-2xl text-center">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[4px] bg-ivory border border-border text-brand-green font-sans text-[11px] uppercase tracking-[0.16em] mb-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[4px] bg-ivory border border-border text-brand-green typo-label text-[10.5px] tracking-[0.14em] mb-4">
               <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Private WhatsApp Lookbook</span>
             </div>
 
-            <h2 className="font-serif text-[28px] sm:text-[36px] font-medium leading-[1.15] text-ink">
+            <h2 className="typo-heading text-[28px] sm:text-[36px] text-ink">
               Receive Early Collection Previews on WhatsApp
             </h2>
             <p className="mt-2.5 font-sans text-sm sm:text-[15px] text-ink-secondary">
