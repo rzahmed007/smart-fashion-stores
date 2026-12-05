@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Facebook, Instagram, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
+import { FooterCrowdSection } from '@/components/layout/FooterCrowdSection';
 
 const SHOP_LINKS = [
   { label: 'New Arrivals', to: '/new-arrivals' },
@@ -32,6 +33,7 @@ const PAYMENT_LABELS = ['UPI', 'Visa', 'Mastercard', 'RuPay', 'Razorpay', 'COD']
 export function Footer() {
   return (
     <footer className="bg-brand-green text-ivory pb-20 lg:pb-0">
+      <FooterCrowdSection />
       <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8 pt-14 pb-10">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 pb-12 border-b border-white/15">
           {/* Brand Column */}
