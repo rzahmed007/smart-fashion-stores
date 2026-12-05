@@ -138,6 +138,44 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Infinite vertical editorial testimonials scroller */
+@keyframes sfs-marquee-y-up {
+  0% {
+    transform: translate3d(0, 0%, 0);
+  }
+  100% {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+
+@keyframes sfs-marquee-y-down {
+  0% {
+    transform: translate3d(0, -50%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0%, 0);
+  }
+}
+
+.sfs-marquee-track-up {
+  animation: sfs-marquee-y-up var(--marquee-duration, 34s) linear infinite;
+  will-change: transform;
+}
+
+.sfs-marquee-track-down {
+  animation: sfs-marquee-y-down var(--marquee-duration, 42s) linear infinite;
+  will-change: transform;
+}
+
+.sfs-marquee-col:hover .sfs-marquee-track-up,
+.sfs-marquee-col:hover .sfs-marquee-track-down,
+.sfs-marquee-col:focus-within .sfs-marquee-track-up,
+.sfs-marquee-col:focus-within .sfs-marquee-track-down,
+.sfs-marquee-section[data-paused='true'] .sfs-marquee-track-up,
+.sfs-marquee-section[data-paused='true'] .sfs-marquee-track-down {
+  animation-play-state: paused;
+}
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
