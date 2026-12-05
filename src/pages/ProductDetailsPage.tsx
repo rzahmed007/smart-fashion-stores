@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   Check,
   ChevronDown,
@@ -259,16 +260,16 @@ export default function ProductDetailsPage() {
                     onClick={() => setActiveImageIdx(idx)}
                     aria-label={`View image ${idx + 1}`}
                     className={cn(
-                      'aspect-[3/4] overflow-hidden rounded-[4px] border bg-[#F1EFE4] transition-all',
+                      'group/thumb aspect-[3/4] overflow-hidden rounded-[4px] border bg-[#F1EFE4] transition-all duration-200',
                       activeImageIdx === idx
-                        ? 'border-brand-green ring-1 ring-brand-green'
-                        : 'border-border opacity-75 hover:opacity-100'
+                        ? 'border-brand-green ring-1 ring-brand-green shadow-sm'
+                        : 'border-border opacity-75 hover:opacity-100 hover:-translate-y-0.5 hover:border-brand-green/50'
                     )}
                   >
                     <img
                       src={img}
                       alt={`${product.name} thumbnail ${idx + 1}`}
-                      className="h-full w-full object-cover object-top"
+                      className="h-full w-full object-cover object-top transition-transform duration-300 group-hover/thumb:scale-105"
                     />
                   </button>
                 ))}
@@ -285,7 +286,11 @@ export default function ProductDetailsPage() {
                   setZoomOrigin({ x, y });
                 }}
               >
-                <img
+                <motion.img
+                  key={activeImage}
+                  initial={{ opacity: 0.65 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
                   src={activeImage}
                   alt={product.name}
                   style={

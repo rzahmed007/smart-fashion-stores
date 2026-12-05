@@ -1,11 +1,9 @@
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { ArrowUpRight } from 'lucide-react';
 import {
-  InteractiveCard,
-  InteractiveCardItem,
-  InteractiveImage,
-} from '@/components/ui/InteractiveCard';
+  ImageRevealMask,
+  ScrollRevealItem,
+} from '@/components/motion/ScrollRevealGrid';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/utils/cn';
 
@@ -20,9 +18,9 @@ export interface FashionCategoryCardProps {
 }
 
 /**
- * Luxury Indian ethnic fashion category navigation card powered by InteractiveCard.
- * Displays 4:5 portrait fashion photography, serif typography, style count,
- * diagonal navigation arrow, and staggered row-by-row scroll reveal.
+ * Luxury Indian ethnic fashion category navigation card.
+ * Coordinates replayable staggered reveal + bottom-to-top image mask with smooth
+ * hover zoom, refined border/shadow lift, and crisp diagonal arrow glide.
  */
 export function FashionCategoryCard({
   id,
@@ -36,73 +34,55 @@ export function FashionCategoryCard({
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const formattedCount = typeof count === 'number' ? `${count} Styles` : count;
 
-  // Row 1 (0,1,2) reveals first; Row 2 (3,4,5) follows with a subtle row breath
-  const rowIndex = Math.floor(index / 3);
-  const colIndex = index % 3;
-  const entranceDelay = 0.1 + rowIndex * 0.16 + colIndex * 0.07;
-
   return (
-    <motion.div
-      data-category-id={id}
-      initial={reducedMotion ? false : { opacity: 0, y: 26, scale: 0.97 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
-      viewport={{ once: true, amount: 0.1 }}
-      transition={
-        reducedMotion
-          ? { duration: 0.01 }
-          : {
-              duration: 0.52,
-              delay: entranceDelay,
-              ease: [0.22, 1, 0.36, 1],
-            }
-      }
-      className={cn('h-full', className)}
-    >
+    <ScrollRevealItem index={index} className={className}>
       <Link
         to={href}
+        data-category-id={id}
         aria-label={`Browse ${title} (${formattedCount})`}
-        className="group block h-full rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2 focus-visible:ring-offset-ivory"
+        className={cn(
+          'group/cat flex h-full flex-col rounded-[4px] bg-white border border-border transition-all duration-300 ease-out hover:-translate-y-1 hover:border-brand-green/65 hover:shadow-[0_18px_36px_-16px_rgba(38,63,18,0.24)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2 focus-visible:ring-offset-ivory',
+          reducedMotion && 'hover:translate-y-0'
+        )}
       >
-        <InteractiveCard variant="category" cursorLabel="Explore" bodyClassName="flex flex-col">
-          {/* 4:5 Portrait Category Photography */}
-          <InteractiveImage
+        {/* 4:5 Portrait Category Photography with Cinematic Clip-Path Reveal */}
+        <ImageRevealMask aspectClassName="aspect-[4/5]" className="rounded-t-[4px]">
+          <img
             src={imageUrl}
             alt={`${title} — Indian ethnic wear collection`}
-            aspectClassName="aspect-[4/5]"
-            objectPositionClass="object-top"
-            className="rounded-t-[4px]"
-            overlay={
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-16 bg-gradient-to-t from-brand-green/20 via-brand-green/5 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-              />
-            }
+            loading={index < 3 ? 'eager' : 'lazy'}
+            decoding="async"
+            className={cn(
+              'h-full w-full object-cover object-top transition-transform duration-[600ms] will-change-transform',
+              !reducedMotion && 'group-hover/cat:scale-[1.06]'
+            )}
+            style={{ transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
           />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-16 bg-gradient-to-t from-brand-green/20 via-brand-green/5 to-transparent opacity-0 transition-opacity duration-300 group-hover/cat:opacity-100"
+          />
+        </ImageRevealMask>
 
-          {/* Editorial Category Footer */}
-          <div className="px-3.5 py-3 sm:px-5 sm:py-4 flex items-center justify-between gap-3 bg-white rounded-b-[4px] border-t border-border/60">
-            <InteractiveCardItem translateZ={24} translateYHover={-2} className="min-w-0">
-              <h3 className="typo-product-title text-[18px] sm:text-[21px] lg:text-[23px] text-ink truncate transition-colors duration-200 group-hover:text-brand-green">
-                {title}
-              </h3>
-              <p className="mt-0.5 font-sans text-[11px] sm:text-xs text-ink-secondary tracking-[0.02em]">
-                {formattedCount}
-              </p>
-            </InteractiveCardItem>
-
-            <InteractiveCardItem
-              translateZ={32}
-              translateXHover={2}
-              translateYHover={-2}
-              scaleHover={1.08}
-              as="span"
-              className="h-8 w-8 rounded-full flex items-center justify-center shrink-0 text-brand-green transition-colors duration-250 group-hover:bg-brand-green group-hover:text-ivory group-hover:shadow-sm"
-            >
-              <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-            </InteractiveCardItem>
+        {/* Editorial Category Footer */}
+        <div className="px-3.5 py-3 sm:px-5 sm:py-4 flex items-center justify-between gap-3 bg-white rounded-b-[4px] border-t border-border/60">
+          <div className="min-w-0">
+            <h3 className="typo-product-title text-[18px] sm:text-[21px] lg:text-[23px] text-ink truncate transition-colors duration-200 group-hover/cat:text-brand-green">
+              {title}
+            </h3>
+            <p className="mt-0.5 font-sans text-[11px] sm:text-xs text-ink-secondary tracking-[0.02em]">
+              {formattedCount}
+            </p>
           </div>
-        </InteractiveCard>
+
+          <span
+            aria-hidden="true"
+            className="h-8 w-8 rounded-full flex items-center justify-center shrink-0 text-brand-green transition-all duration-300 ease-out group-hover/cat:bg-brand-green group-hover/cat:text-ivory group-hover/cat:shadow-sm"
+          >
+            <ArrowUpRight className="w-4 h-4 transition-transform duration-300 ease-out group-hover/cat:translate-x-[3px] group-hover/cat:-translate-y-[3px]" />
+          </span>
+        </div>
       </Link>
-    </motion.div>
+    </ScrollRevealItem>
   );
 }

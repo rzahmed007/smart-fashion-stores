@@ -8,6 +8,7 @@ import { useUIStore } from '@/store/useUIStore';
 import type { ColorVariant, Product, ProductSize } from '@/types';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
+import { ScrollRevealGrid, ScrollRevealItem } from '@/components/motion/ScrollRevealGrid';
 import { calculateDiscountPercent, formatPrice } from '@/utils/format';
 import { cn } from '@/utils/cn';
 
@@ -208,11 +209,18 @@ export default function WishlistPage() {
             </Button>
           </div>
         ) : (
-          <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {savedProducts.map((product) => (
-              <WishlistCard key={product.id} product={product} />
+          <ScrollRevealGrid
+            preset="product-grid"
+            itemCount={savedProducts.length}
+            itemsKey={savedProducts.map((p) => p.id).join('|')}
+            className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
+          >
+            {savedProducts.map((product, index) => (
+              <ScrollRevealItem key={product.id} index={index}>
+                <WishlistCard product={product} />
+              </ScrollRevealItem>
             ))}
-          </div>
+          </ScrollRevealGrid>
         )}
       </div>
     </section>

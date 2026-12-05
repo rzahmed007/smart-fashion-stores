@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { catalogService } from '@/services/catalogService';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { FashionCategoryCard } from '@/components/home/FashionCategoryCard';
+import { CARD_EDITORIAL_EASE, ScrollRevealGrid } from '@/components/motion/ScrollRevealGrid';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 export function ShopByCategorySection() {
@@ -30,7 +31,7 @@ export function ShopByCategorySection() {
           transition={
             reducedMotion
               ? { duration: 0.01 }
-              : { duration: 0.48, ease: [0.22, 1, 0.36, 1] }
+              : { duration: 0.55, ease: CARD_EDITORIAL_EASE }
           }
         >
           <SectionHeader
@@ -43,7 +44,11 @@ export function ShopByCategorySection() {
         </motion.div>
 
         {/* Symmetrical 3x2 Desktop Grid | 2x3 Tablet Grid | 2-Column Mobile Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5 lg:gap-7">
+        <ScrollRevealGrid
+          preset="category-grid"
+          itemCount={categoryItems.length}
+          className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5 lg:gap-7"
+        >
           {categoryItems.map((item, index) => (
             <FashionCategoryCard
               key={item.id}
@@ -55,7 +60,7 @@ export function ShopByCategorySection() {
               index={index}
             />
           ))}
-        </div>
+        </ScrollRevealGrid>
       </div>
     </section>
   );

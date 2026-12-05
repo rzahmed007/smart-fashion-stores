@@ -4,6 +4,11 @@ import { ABOUT_PAGE_CONTENT } from '@/data/brandContent';
 import { CATEGORIES } from '@/data/catalog';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
+import {
+  ImageRevealMask,
+  ScrollRevealGrid,
+  ScrollRevealItem,
+} from '@/components/motion/ScrollRevealGrid';
 
 export default function AboutPage() {
   return (
@@ -136,29 +141,34 @@ export default function AboutPage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-            {CATEGORIES.map((cat) => (
-              <Link
-                key={cat.id}
-                to={`/category/${cat.slug}`}
-                className="group bg-ivory border border-border rounded-[4px] overflow-hidden hover:border-brand-green transition-colors"
-              >
-                <div className="aspect-[3/4] overflow-hidden bg-[#F1EFE4]">
-                  <img
-                    src={cat.image}
-                    alt={cat.name}
-                    loading="lazy"
-                    className="h-full w-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
-                  />
-                </div>
-                <div className="p-3">
-                  <p className="font-serif text-base font-medium text-ink group-hover:text-brand-green">
-                    {cat.name}
-                  </p>
-                </div>
-              </Link>
+          <ScrollRevealGrid
+            preset="category-grid"
+            itemCount={CATEGORIES.length}
+            className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4"
+          >
+            {CATEGORIES.map((cat, idx) => (
+              <ScrollRevealItem key={cat.id} index={idx}>
+                <Link
+                  to={`/category/${cat.slug}`}
+                  className="group block h-full bg-ivory border border-border rounded-[4px] overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:border-brand-green hover:shadow-[0_14px_26px_-14px_rgba(38,63,18,0.2)]"
+                >
+                  <ImageRevealMask aspectClassName="aspect-[3/4]">
+                    <img
+                      src={cat.image}
+                      alt={cat.name}
+                      loading="lazy"
+                      className="h-full w-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                    />
+                  </ImageRevealMask>
+                  <div className="p-3">
+                    <p className="font-serif text-base font-medium text-ink group-hover:text-brand-green transition-colors">
+                      {cat.name}
+                    </p>
+                  </div>
+                </Link>
+              </ScrollRevealItem>
             ))}
-          </div>
+          </ScrollRevealGrid>
         </div>
       </section>
     </div>
