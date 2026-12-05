@@ -1,4 +1,4 @@
-import { HeroBanner } from '@/components/home/HeroBanner';
+import { ClothingRailHero } from '@/components/home/ClothingRailHero';
 import { ShopByCategorySection } from '@/components/home/ShopByCategorySection';
 import { NewArrivalsSection } from '@/components/home/NewArrivalsSection';
 import { SignatureCollectionSection } from '@/components/home/SignatureCollectionSection';
@@ -12,7 +12,7 @@ import { WhatsAppSubscriptionSection } from '@/components/home/WhatsAppSubscript
 export default function HomePage() {
   return (
     <>
-      <HeroBanner />
+      <ClothingRailHero />
       <ShopByCategorySection />
       <NewArrivalsSection />
       <SignatureCollectionSection />

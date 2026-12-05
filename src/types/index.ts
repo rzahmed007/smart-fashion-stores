@@ -14,6 +14,7 @@ export interface ColorVariant {
   name: string;
   hex: string;
   image?: string;
+  railImage?: string;
 }
 
 export interface SizeStock {
@@ -35,6 +36,7 @@ export interface Product {
   price: number;
   originalPrice?: number;
   images: string[];
+  railImage?: string;
   colors: ColorVariant[];
   sizes: SizeStock[];
   fabric: string;
