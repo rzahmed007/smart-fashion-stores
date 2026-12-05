@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { COLLECTIONS } from '@/data/catalog';
 import { Button } from '@/components/ui/Button';
+import { InteractiveCard, InteractiveImage } from '@/components/ui/InteractiveCard';
 
 const RTW_QUICK_LINKS = [
   { label: 'Kurta & Palazzo Sets', to: '/category/ready-to-wear?style=palazzo' },
@@ -49,16 +50,23 @@ export function ReadyToWearSection() {
             </div>
           </div>
 
-          {/* Lookbook Image */}
+          {/* Lookbook Image with Interactive 3D Showcase */}
           <div className="lg:col-span-7 order-1 lg:order-2">
-            <div className="aspect-[4/3] w-full overflow-hidden rounded-[4px] border border-border bg-[#F1EFE4]">
-              <img
-                src={rtw.image}
-                alt={rtw.name}
-                loading="lazy"
-                className="h-full w-full object-cover object-center"
-              />
-            </div>
+            <Link
+              to="/category/ready-to-wear"
+              aria-label={`Explore ${rtw.name}`}
+              className="group block rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2"
+            >
+              <InteractiveCard variant="editorial" cursorLabel="View Collection">
+                <InteractiveImage
+                  src={rtw.image}
+                  alt={rtw.name}
+                  aspectClassName="aspect-[4/3]"
+                  objectPositionClass="object-center"
+                  className="rounded-[4px]"
+                />
+              </InteractiveCard>
+            </Link>
           </div>
         </div>
       </div>

@@ -17,6 +17,8 @@ interface Card3DContextValue {
   smoothY: MotionValue<number>;
   pointerPxX: MotionValue<number>;
   pointerPxY: MotionValue<number>;
+  cardWidth: number;
+  cardHeight: number;
 }
 
 const Card3DContext = React.createContext<Card3DContextValue | null>(null);
@@ -34,43 +36,70 @@ export interface CardContainerProps {
   className?: string;
   containerClassName?: string;
   maxTilt?: number;
+  hoverLiftY?: number;
+  hoverScale?: number;
+  perspective?: number;
   disabled?: boolean;
 }
 
 /**
- * 21st.dev-inspired 3D perspective container tuned for luxury fashion cards.
- * Uses PointerEvents (ignoring touch) so hybrid touch/mouse laptops keep full 3D tilt,
- * and drives rotateX/rotateY + parallax MotionValues via springs with zero mousemove re-renders.
+ * 21st.dev-inspired 3D perspective container with configurable intensity.
+ * Tracks pointer position via MotionValues + springs (zero React re-renders on pointermove),
+ * attenuates tilt on tablet viewports, and disables tilt on touch interactions and reduced motion.
  */
 export function CardContainer({
   children,
   className,
   containerClassName,
-  maxTilt = 9,
+  maxTilt = 8.5,
+  hoverLiftY = -8,
+  hoverScale = 1.02,
+  perspective = 860,
   disabled = false,
 }: CardContainerProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const [isHovered, setIsHovered] = React.useState(false);
+  const [cardDims, setCardDims] = React.useState<{ width: number; height: number }>({
+    width: 320,
+    height: 420,
+  });
 
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const tiltEnabled = !disabled && !reducedMotion;
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const isTablet = useMediaQuery('(min-width: 640px)');
+
+  // Full tilt on desktop, gentle reduced tilt on tablet, disabled below 640px or touch
+  const effectiveMaxTilt = isDesktop ? maxTilt : isTablet ? maxTilt * 0.55 : 0;
+  const tiltEnabled = !disabled && !reducedMotion && effectiveMaxTilt > 0;
 
   const normX = useMotionValue(0);
   const normY = useMotionValue(0);
   const pointerPxX = useMotionValue(0);
   const pointerPxY = useMotionValue(0);
 
-  const springConfig = { stiffness: 240, damping: 20, mass: 0.65 };
+  const springConfig = { stiffness: 240, damping: 21, mass: 0.65 };
   const smoothX = useSpring(normX, springConfig);
   const smoothY = useSpring(normY, springConfig);
 
-  const rotateY = useTransform(smoothX, [-0.5, 0.5], [-maxTilt, maxTilt]);
-  const rotateX = useTransform(smoothY, [-0.5, 0.5], [maxTilt, -maxTilt]);
+  const rotateY = useTransform(smoothX, [-0.5, 0.5], [-effectiveMaxTilt, effectiveMaxTilt]);
+  const rotateX = useTransform(smoothY, [-0.5, 0.5], [effectiveMaxTilt, -effectiveMaxTilt]);
+
+  const syncDims = (el: HTMLDivElement) => {
+    const rect = el.getBoundingClientRect();
+    if (
+      rect.width > 0 &&
+      rect.height > 0 &&
+      (Math.abs(rect.width - cardDims.width) > 2 || Math.abs(rect.height - cardDims.height) > 2)
+    ) {
+      setCardDims({ width: rect.width, height: rect.height });
+    }
+    return rect;
+  };
 
   const handlePointerEnter = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'touch' || !tiltEnabled) return;
+    if (e.pointerType === 'touch' || reducedMotion || disabled) return;
     if (containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
+      const rect = syncDims(containerRef.current);
       pointerPxX.set(e.clientX - rect.left);
       pointerPxY.set(e.clientY - rect.top);
     }
@@ -110,15 +139,27 @@ export function CardContainer({
       smoothY,
       pointerPxX,
       pointerPxY,
+      cardWidth: cardDims.width,
+      cardHeight: cardDims.height,
     }),
-    [isHovered, tiltEnabled, reducedMotion, smoothX, smoothY, pointerPxX, pointerPxY]
+    [
+      isHovered,
+      tiltEnabled,
+      reducedMotion,
+      smoothX,
+      smoothY,
+      pointerPxX,
+      pointerPxY,
+      cardDims.width,
+      cardDims.height,
+    ]
   );
 
   return (
     <Card3DContext.Provider value={contextValue}>
       <div
         className={cn('h-full w-full', containerClassName)}
-        style={{ perspective: '820px' }}
+        style={{ perspective: `${perspective}px` }}
       >
         <motion.div
           ref={containerRef}
@@ -137,7 +178,7 @@ export function CardContainer({
           }
           animate={
             !reducedMotion && isHovered
-              ? { y: -8, scale: 1.02 }
+              ? { y: hoverLiftY, scale: hoverScale }
               : { y: 0, scale: 1 }
           }
           transition={{ type: 'spring', stiffness: 260, damping: 22 }}

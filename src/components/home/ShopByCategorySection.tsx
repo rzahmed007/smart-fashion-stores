@@ -1,9 +1,13 @@
 import { useMemo } from 'react';
+import { motion } from 'framer-motion';
 import { catalogService } from '@/services/catalogService';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { FashionCategoryCard } from '@/components/home/FashionCategoryCard';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 export function ShopByCategorySection() {
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+
   const categoryItems = useMemo(
     () =>
       catalogService.getCategories().map((category) => ({
@@ -19,15 +23,27 @@ export function ShopByCategorySection() {
   return (
     <section aria-label="Shop by Category" className="py-12 sm:py-16 lg:py-20 bg-ivory">
       <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
-        <SectionHeader
-          eyebrow="Curated Silhouettes"
-          title="Shop by Category"
-          subtitle="Thoughtfully crafted ethnic staples, tailored workwear, and heirloom festive weaves."
-          actionLabel="View All Categories"
-          actionTo="/shop"
-        />
+        <motion.div
+          initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.25 }}
+          transition={
+            reducedMotion
+              ? { duration: 0.01 }
+              : { duration: 0.48, ease: [0.22, 1, 0.36, 1] }
+          }
+        >
+          <SectionHeader
+            eyebrow="Curated Silhouettes"
+            title="Shop by Category"
+            subtitle="Thoughtfully crafted ethnic staples, tailored workwear, and heirloom festive weaves."
+            actionLabel="View All Categories"
+            actionTo="/shop"
+          />
+        </motion.div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 lg:gap-5">
+        {/* Symmetrical 3x2 Desktop Grid | 2x3 Tablet Grid | 2-Column Mobile Grid */}
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5 lg:gap-7">
           {categoryItems.map((item, index) => (
             <FashionCategoryCard
               key={item.id}

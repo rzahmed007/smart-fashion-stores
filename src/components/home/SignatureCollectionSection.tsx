@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { COLLECTIONS } from '@/data/catalog';
 import { Button } from '@/components/ui/Button';
+import { InteractiveCard, InteractiveImage } from '@/components/ui/InteractiveCard';
 
 export function SignatureCollectionSection() {
   const signature = COLLECTIONS[0];
@@ -9,16 +10,23 @@ export function SignatureCollectionSection() {
     <section className="py-12 sm:py-16 lg:py-20 bg-white border-y border-border">
       <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          {/* Editorial Photography */}
+          {/* Editorial Photography with Interactive 3D Showcase */}
           <div className="lg:col-span-7">
-            <div className="aspect-[16/10] w-full overflow-hidden rounded-[4px] border border-border bg-[#F1EFE4]">
-              <img
-                src={signature.image}
-                alt={signature.name}
-                loading="lazy"
-                className="h-full w-full object-cover object-center"
-              />
-            </div>
+            <Link
+              to={`/collection/${signature.slug}`}
+              aria-label={`Explore ${signature.name}`}
+              className="group block rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2"
+            >
+              <InteractiveCard variant="editorial" cursorLabel="View Collection">
+                <InteractiveImage
+                  src={signature.image}
+                  alt={signature.name}
+                  aspectClassName="aspect-[16/10]"
+                  objectPositionClass="object-center"
+                  className="rounded-[4px]"
+                />
+              </InteractiveCard>
+            </Link>
           </div>
 
           {/* Editorial Copy */}
