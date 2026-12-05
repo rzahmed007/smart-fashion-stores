@@ -43,6 +43,9 @@ const DEFAULT_COPY = {
   secondaryCtaTo: '/collection/heritage-chanderi',
 };
 
+const AUTOPLAY_INTERVAL_MS = 4200;
+const IDLE_RESUME_MS = 10000;
+
 function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
 }
@@ -65,7 +68,7 @@ export function ClothingRailHero({
     [propProducts]
   );
 
-  // Start on Maharani Emerald Chanderi Anarkali Set (index 3) so left & right neighbors frame it
+  // Start centered on Maharani Emerald Chanderi Anarkali Set (index 3)
   const initialIndex = useMemo(
     () => Math.min(Math.floor(railProducts.length / 2), Math.max(0, railProducts.length - 1)),
     [railProducts.length]
@@ -79,9 +82,12 @@ export function ClothingRailHero({
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const isTablet = useMediaQuery('(min-width: 640px)');
+  const isFinePointer = useMediaQuery('(hover: hover) and (pointer: fine)');
 
-  const [isUserPaused, setIsUserPaused] = useState<boolean>(false);
+  const [isExplicitlyPaused, setIsExplicitlyPaused] = useState<boolean>(false);
+  const [isIdlePaused, setIsIdlePaused] = useState<boolean>(false);
   const [isInteracting, setIsInteracting] = useState<boolean>(false);
+  const [isInView, setIsInView] = useState<boolean>(true);
   const [isTabHidden, setIsTabHidden] = useState<boolean>(() =>
     typeof document !== 'undefined' ? document.visibilityState === 'hidden' : false
   );
@@ -89,12 +95,37 @@ export function ClothingRailHero({
   const openQuickShop = useUIStore((s) => s.openQuickShop);
   const { productIds: wishlistIds, toggleWishlist } = useWishlistStore();
 
-  // 60fps per-hanger pendulum physics state (no React re-renders per frame)
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const cursorPillRef = useRef<HTMLDivElement | null>(null);
+  const idleResumeTimerRef = useRef<number | null>(null);
+
+  // 60fps unified physics refs (zero React re-renders per frame)
   const swingRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const floatRefs = useRef<(HTMLDivElement | null)[]>([]);
   const anglesRef = useRef<number[]>([]);
   const velocitiesRef = useRef<number[]>([]);
   const activeIndexRef = useRef<number>(activeIndex);
   activeIndexRef.current = activeIndex;
+
+  // Cursor proximity & velocity state updated outside React render cycle
+  const cursorRef = useRef<{
+    inside: boolean;
+    relX: number;
+    stageWidth: number;
+    lastClientX: number;
+    lastMoveTs: number;
+    vxSmooth: number;
+    showPill: boolean;
+  }>({
+    inside: false,
+    relX: 0,
+    stageWidth: 1000,
+    lastClientX: 0,
+    lastMoveTs: 0,
+    vxSmooth: 0,
+    showPill: false,
+  });
 
   // Pointer drag state for physical rail grabbing & momentum scrubbing
   const dragStateRef = useRef<{
@@ -119,7 +150,27 @@ export function ClothingRailHero({
     axisLocked: null,
   });
 
-  // Sync physics array lengths if product count changes
+  // Pause autoplay temporarily on manual interaction, then auto-resume after idle cooldown
+  const triggerManualPause = useCallback(() => {
+    setIsIdlePaused(true);
+    if (idleResumeTimerRef.current !== null) {
+      window.clearTimeout(idleResumeTimerRef.current);
+    }
+    idleResumeTimerRef.current = window.setTimeout(() => {
+      setIsIdlePaused(false);
+      idleResumeTimerRef.current = null;
+    }, IDLE_RESUME_MS);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (idleResumeTimerRef.current !== null) {
+        window.clearTimeout(idleResumeTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Sync physics array lengths if product count changes dynamically
   useEffect(() => {
     const len = railProducts.length;
     anglesRef.current = Array.from({ length: len }, (_, i) => anglesRef.current[i] ?? 0);
@@ -133,6 +184,23 @@ export function ClothingRailHero({
     });
   }, [railProducts.length, initialIndex]);
 
+  // IntersectionObserver for visibility-aware animation & autoplay pausing
+  useEffect(() => {
+    const node = sectionRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          setIsInView(entry.isIntersecting);
+        }
+      },
+      { threshold: 0.08 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
   // Tab visibility listener
   useEffect(() => {
     const onVisibilityChange = () => {
@@ -142,7 +210,49 @@ export function ClothingRailHero({
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, []);
 
-  // Helper to impart a realistic swing impulse to a garment + gentle cascade to neighbors
+  // Compute natural garment dimensions & non-compressed spacing along the rack
+  const garmentWidth = isDesktop ? 216 : isTablet ? 162 : 184;
+  const garmentHeight = isDesktop ? 302 : isTablet ? 228 : 258;
+  const gapStep = isDesktop ? 148 : isTablet ? 86 : 128;
+  const openClearance = isDesktop ? 186 : isTablet ? 120 : 148;
+
+  const rackPositions = useMemo(() => {
+    const n = railProducts.length;
+    if (n === 0) return [];
+
+    if (!isTablet) {
+      // Mobile: center active garment at x=0 with natural-proportion neighbors flanking
+      return railProducts.map((_, i) => {
+        const diff = i - activeIndex;
+        if (diff === 0) return dragNudgeX;
+        const sign = diff > 0 ? 1 : -1;
+        return sign * (openClearance + (Math.abs(diff) - 1) * gapStep) + dragNudgeX;
+      });
+    }
+
+    // Desktop & Tablet: fixed boutique rack between end brackets; garments shift naturally
+    const raw: number[] = [0];
+    for (let i = 1; i < n; i++) {
+      const touchesActive = i - 1 === activeIndex || i === activeIndex;
+      const touchesHover =
+        hoveredIndex !== null &&
+        hoveredIndex !== activeIndex &&
+        (i - 1 === hoveredIndex || i === hoveredIndex);
+      const step = touchesActive
+        ? openClearance
+        : touchesHover
+          ? gapStep + 16
+          : gapStep;
+      raw.push(raw[i - 1] + step);
+    }
+    const mid = (raw[0] + raw[n - 1]) / 2;
+    return raw.map((p) => p - mid + dragNudgeX * 0.45);
+  }, [railProducts, activeIndex, hoveredIndex, isTablet, openClearance, gapStep, dragNudgeX]);
+
+  const rackPositionsRef = useRef<number[]>(rackPositions);
+  rackPositionsRef.current = rackPositions;
+
+  // Impart realistic spring impulse to a garment + gentle neighbor cascade
   const impulseGarment = useCallback(
     (index: number, strength: number) => {
       if (reducedMotion) return;
@@ -151,21 +261,24 @@ export function ClothingRailHero({
       velocitiesRef.current[index] = (velocitiesRef.current[index] ?? 0) + strength;
       if (index - 1 >= 0) {
         velocitiesRef.current[index - 1] =
-          (velocitiesRef.current[index - 1] ?? 0) + strength * 0.32;
+          (velocitiesRef.current[index - 1] ?? 0) + strength * 0.36;
       }
       if (index + 1 < len) {
         velocitiesRef.current[index + 1] =
-          (velocitiesRef.current[index + 1] ?? 0) + strength * 0.32;
+          (velocitiesRef.current[index + 1] ?? 0) + strength * 0.36;
       }
     },
     [railProducts.length, reducedMotion]
   );
 
-  // Continuous subtle pendulum sway + spring damping animation loop
+  // Unified 60fps animation loop: ambient float/sway, periodic wave, cursor proximity, and spring settle
   useEffect(() => {
-    if (reducedMotion || isTabHidden || railProducts.length === 0) {
+    if (reducedMotion || isTabHidden || !isInView || railProducts.length === 0) {
       swingRefs.current.forEach((el) => {
         if (el) el.style.transform = 'rotateZ(0deg)';
+      });
+      floatRefs.current.forEach((el) => {
+        if (el) el.style.transform = 'translate3d(0, 0, 0)';
       });
       return;
     }
@@ -178,29 +291,73 @@ export function ClothingRailHero({
       lastTs = now;
       const t = now / 1000;
 
-      const stiffness = 24;
-      const damping = 4.2;
+      const stiffness = 22;
+      const damping = 4.0;
+      const n = railProducts.length;
 
-      for (let i = 0; i < railProducts.length; i++) {
-        const el = swingRefs.current[i];
-        if (!el) continue;
+      // Periodic traveling wave from garment 0 -> N-1 every 6.8s (2.6s sweep + 4.2s calm pause)
+      const waveCycle = t % 6.8;
+      const isWaveActive = waveCycle < 2.6;
+      const waveCenter = isWaveActive ? (waveCycle / 2.6) * (n - 1) : -10;
+
+      // Smoothly decay cursor horizontal velocity when pointer pauses
+      const cursor = cursorRef.current;
+      if (now - cursor.lastMoveTs > 45) {
+        cursor.vxSmooth *= Math.pow(0.86, dt * 60);
+      }
+      const cursorOffsetX = cursor.relX - cursor.stageWidth / 2;
+
+      for (let i = 0; i < n; i++) {
+        const swingEl = swingRefs.current[i];
+        const floatEl = floatRefs.current[i];
+        if (!swingEl || !floatEl) continue;
 
         const angle = anglesRef.current[i] ?? 0;
         const vel = velocitiesRef.current[i] ?? 0;
 
-        // Spring restoring torque back to vertical rest
+        // Spring restoring torque
         const accel = -stiffness * angle - damping * vel;
         const nextVel = vel + accel * dt;
-        const nextAngle = clamp(angle + nextVel * dt, -16, 16);
+        const nextAngle = clamp(angle + nextVel * dt, -14, 14);
 
         anglesRef.current[i] = nextAngle;
         velocitiesRef.current[i] = nextVel;
 
-        // Very gentle ambient boutique air drift (stronger subtlety on idle)
-        const ambientAmp = i === activeIndexRef.current ? 0.35 : 0.6;
-        const ambient = Math.sin(t * 1.15 + i * 0.92) * ambientAmp;
+        // 1. Staggered per-garment ambient sway & vertical breathing
+        const freqRot = 0.88 + (i % 3) * 0.14;
+        const freqFloat = 1.15 + (i % 2) * 0.22;
+        const isCurrent = i === activeIndexRef.current;
 
-        el.style.transform = `rotateZ(${(nextAngle + ambient).toFixed(3)}deg)`;
+        const ambientRot = Math.sin(t * freqRot + i * 1.18) * (isCurrent ? 0.85 : 0.65);
+        const ambientFloat = Math.sin(t * freqFloat + i * 1.64) * (isCurrent ? 2.4 : 1.7);
+
+        // 2. Traveling rail wave contribution
+        let waveRot = 0;
+        let waveFloat = 0;
+        if (isWaveActive) {
+          const distFromWave = i - waveCenter;
+          const env = Math.exp(-distFromWave * distFromWave * 0.85);
+          waveFloat = -3.8 * env;
+          waveRot = 1.85 * env * Math.sin(distFromWave * 1.45);
+        }
+
+        // 3. Cursor proximity & movement reaction (fine pointer only)
+        let cursorRot = 0;
+        let cursorFloat = 0;
+        if (cursor.inside && isFinePointer) {
+          const gx = rackPositionsRef.current[i] ?? 0;
+          const dx = cursorOffsetX - gx;
+          const prox = Math.exp(-(dx * dx) / (2 * 145 * 145));
+          cursorFloat = -3.6 * prox;
+          // Moving cursor left nudges nearest garments left with smooth falloff
+          cursorRot = clamp(-cursor.vxSmooth * 0.16, -4.5, 4.5) * prox;
+        }
+
+        const totalRot = nextAngle + ambientRot + waveRot + cursorRot;
+        const totalFloat = ambientFloat + waveFloat + cursorFloat;
+
+        swingEl.style.transform = `rotateZ(${totalRot.toFixed(3)}deg)`;
+        floatEl.style.transform = `translate3d(0, ${totalFloat.toFixed(2)}px, 0)`;
       }
 
       rafId = window.requestAnimationFrame(tick);
@@ -208,26 +365,33 @@ export function ClothingRailHero({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [reducedMotion, isTabHidden, railProducts.length]);
+  }, [reducedMotion, isTabHidden, isInView, railProducts.length, isFinePointer]);
 
-  // Luxury showcase autoplay (pauses on user interaction, hover/focus, hidden tab, or reduced motion)
+  // Automatic showcase sliding (4.2s cadence, pauses on interaction, resumes after idle)
+  const isAutoplayPaused = isExplicitlyPaused || isIdlePaused;
   const shouldAutoplay =
-    railProducts.length > 1 && !reducedMotion && !isUserPaused && !isInteracting && !isTabHidden;
+    railProducts.length > 1 &&
+    !reducedMotion &&
+    !isAutoplayPaused &&
+    !isInteracting &&
+    isInView &&
+    !isTabHidden;
 
   useEffect(() => {
     if (!shouldAutoplay) return;
     const timer = window.setInterval(() => {
       setActiveIndex((prev) => {
         const next = (prev + 1) % railProducts.length;
-        impulseGarment(next, next > prev ? -14 : 14);
+        impulseGarment(next, next > prev ? -11 : 11);
+        impulseGarment(prev, next > prev ? 6 : -6);
         return next;
       });
-    }, 5000);
+    }, AUTOPLAY_INTERVAL_MS);
     return () => window.clearInterval(timer);
   }, [shouldAutoplay, railProducts.length, impulseGarment]);
 
   const selectGarment = useCallback(
-    (index: number, pauseAutoplay = true) => {
+    (index: number, isManual = true) => {
       if (dragStateRef.current.didDrag) {
         dragStateRef.current.didDrag = false;
         return;
@@ -237,39 +401,41 @@ export function ClothingRailHero({
         ((index % railProducts.length) + railProducts.length) % railProducts.length;
       if (normalized !== activeIndex) {
         const dir = normalized > activeIndex ? -1 : 1;
-        impulseGarment(normalized, dir * 18);
-        impulseGarment(activeIndex, -dir * 9);
+        impulseGarment(normalized, dir * 15);
+        impulseGarment(activeIndex, -dir * 8);
       } else {
-        impulseGarment(normalized, 10);
+        impulseGarment(normalized, 8);
       }
       setActiveIndex(normalized);
-      if (pauseAutoplay) {
-        setIsUserPaused(true);
+      if (isManual) {
+        triggerManualPause();
       }
     },
-    [activeIndex, impulseGarment, railProducts.length]
+    [activeIndex, impulseGarment, railProducts.length, triggerManualPause]
   );
 
   const handlePrev = useCallback(() => {
     const next = (activeIndex - 1 + railProducts.length) % railProducts.length;
-    impulseGarment(next, 18);
+    impulseGarment(next, 14);
+    impulseGarment(activeIndex, -7);
     setActiveIndex(next);
-    setIsUserPaused(true);
-  }, [activeIndex, impulseGarment, railProducts.length]);
+    triggerManualPause();
+  }, [activeIndex, impulseGarment, railProducts.length, triggerManualPause]);
 
   const handleNext = useCallback(() => {
     const next = (activeIndex + 1) % railProducts.length;
-    impulseGarment(next, -18);
+    impulseGarment(next, -14);
+    impulseGarment(activeIndex, 7);
     setActiveIndex(next);
-    setIsUserPaused(true);
-  }, [activeIndex, impulseGarment, railProducts.length]);
+    triggerManualPause();
+  }, [activeIndex, impulseGarment, railProducts.length, triggerManualPause]);
 
   const handleHoverStart = useCallback(
     (idx: number) => {
       setHoveredIndex(idx);
       if (idx !== activeIndex) {
         const dir = idx < activeIndex ? 1 : -1;
-        impulseGarment(idx, dir * 8);
+        impulseGarment(idx, dir * 6);
       }
     },
     [activeIndex, impulseGarment]
@@ -279,8 +445,8 @@ export function ClothingRailHero({
     setHoveredIndex(null);
   }, []);
 
-  // Grab & horizontal drag scrubbing across the clothing rail
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+  // Pointer tracking for drag scrubbing + cursor proximity/pill (no React setState on move)
+  const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     dragStateRef.current = {
       active: true,
@@ -295,7 +461,43 @@ export function ClothingRailHero({
     };
   };
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    // 1. Update cursor proximity & floating "DRAG TO EXPLORE" pill on fine-pointer desktop
+    if (isFinePointer && stageRef.current) {
+      const rect = stageRef.current.getBoundingClientRect();
+      const relX = e.clientX - rect.left;
+      const relY = e.clientY - rect.top;
+      const now = performance.now();
+      const dt = Math.max(8, now - cursorRef.current.lastMoveTs);
+      const rawVx =
+        cursorRef.current.lastMoveTs > 0
+          ? ((e.clientX - cursorRef.current.lastClientX) / dt) * 16
+          : 0;
+
+      cursorRef.current.inside = true;
+      cursorRef.current.relX = relX;
+      cursorRef.current.stageWidth = rect.width;
+      cursorRef.current.lastClientX = e.clientX;
+      cursorRef.current.lastMoveTs = now;
+      cursorRef.current.vxSmooth = clamp(
+        cursorRef.current.vxSmooth * 0.6 + rawVx * 0.4,
+        -24,
+        24
+      );
+
+      if (cursorPillRef.current && !reducedMotion) {
+        const targetEl = e.target as HTMLElement | null;
+        const overControl = Boolean(targetEl?.closest('button[data-rail-control], a'));
+        if (overControl) {
+          cursorPillRef.current.style.opacity = '0';
+        } else {
+          cursorPillRef.current.style.opacity = '1';
+          cursorPillRef.current.style.transform = `translate3d(${(relX + 14).toFixed(1)}px, ${(relY + 18).toFixed(1)}px, 0)`;
+        }
+      }
+    }
+
+    // 2. Handle active grab/drag gesture
     const st = dragStateRef.current;
     if (!st.active) return;
 
@@ -305,18 +507,17 @@ export function ClothingRailHero({
     if (!st.axisLocked) {
       if (Math.abs(totalDx) < 7 && Math.abs(totalDy) < 7) return;
       if (Math.abs(totalDy) > Math.abs(totalDx) * 1.15) {
-        // Vertical scroll intent: release drag immediately
         st.active = false;
         st.axisLocked = 'y';
         return;
       }
       st.axisLocked = 'x';
       st.didDrag = true;
-      setIsUserPaused(true);
+      triggerManualPause();
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       } catch {
-        // Ignore capture failures on synthetic events
+        // Ignore capture failures
       }
     }
 
@@ -329,29 +530,35 @@ export function ClothingRailHero({
     st.lastTime = now;
     st.stepAccum += dx;
 
-    // Velocity-coupled swing physics on active + neighboring garments
     const vx = (dx / dt) * 16;
-    impulseGarment(activeIndexRef.current, clamp(-vx * 1.3, -16, 16));
+    impulseGarment(activeIndexRef.current, clamp(-vx * 1.1, -14, 14));
+    setDragNudgeX(clamp(st.stepAccum * 0.35, -30, 30));
 
-    // Elastic visual nudge along the rail while grabbing
-    setDragNudgeX(clamp(st.stepAccum * 0.35, -32, 32));
-
-    const stepThreshold = isDesktop ? 62 : 50;
+    const stepThreshold = isDesktop ? 76 : 56;
     if (st.stepAccum <= -stepThreshold) {
       st.stepAccum += stepThreshold;
       setActiveIndex((prev) => {
         const next = Math.min(railProducts.length - 1, prev + 1);
-        if (next !== prev) impulseGarment(next, -20);
+        if (next !== prev) impulseGarment(next, -16);
         return next;
       });
     } else if (st.stepAccum >= stepThreshold) {
       st.stepAccum -= stepThreshold;
       setActiveIndex((prev) => {
         const next = Math.max(0, prev - 1);
-        if (next !== prev) impulseGarment(next, 20);
+        if (next !== prev) impulseGarment(next, 16);
         return next;
       });
     }
+  };
+
+  const handleStagePointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
+    cursorRef.current.inside = false;
+    cursorRef.current.vxSmooth = 0;
+    if (cursorPillRef.current) {
+      cursorPillRef.current.style.opacity = '0';
+    }
+    endPointerDrag(e);
   };
 
   const endPointerDrag = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -368,7 +575,6 @@ export function ClothingRailHero({
         // Ignore
       }
     }
-    // Reset didDrag slightly after click phase so normal clicks still work
     if (st.didDrag) {
       window.setTimeout(() => {
         dragStateRef.current.didDrag = false;
@@ -386,45 +592,6 @@ export function ClothingRailHero({
     }
   };
 
-  // Compute responsive garment dimensions & x-positions along the rack
-  const garmentWidth = isDesktop ? 228 : isTablet ? 190 : 182;
-  const garmentHeight = isDesktop ? 308 : isTablet ? 264 : 254;
-  const gapStep = isDesktop ? 92 : isTablet ? 68 : 70;
-  const openClearance = isDesktop ? 138 : isTablet ? 108 : 132;
-
-  const rackPositions = useMemo(() => {
-    const n = railProducts.length;
-    if (n === 0) return [];
-
-    if (!isTablet) {
-      // Mobile: center active garment at x=0 so flanking outfits peek cleanly on left & right
-      return railProducts.map((_, i) => {
-        const diff = i - activeIndex;
-        if (diff === 0) return dragNudgeX;
-        const sign = diff > 0 ? 1 : -1;
-        return sign * (openClearance + (Math.abs(diff) - 1) * gapStep) + dragNudgeX;
-      });
-    }
-
-    // Desktop & Tablet: fixed rack between wall end-caps; neighbors slide & part in place
-    const raw: number[] = [0];
-    for (let i = 1; i < n; i++) {
-      const touchesActive = i - 1 === activeIndex || i === activeIndex;
-      const touchesHover =
-        hoveredIndex !== null &&
-        hoveredIndex !== activeIndex &&
-        (i - 1 === hoveredIndex || i === hoveredIndex);
-      const step = touchesActive
-        ? openClearance
-        : touchesHover
-          ? gapStep + 18
-          : gapStep;
-      raw.push(raw[i - 1] + step);
-    }
-    const mid = (raw[0] + raw[n - 1]) / 2;
-    return raw.map((p) => p - mid + dragNudgeX * 0.45);
-  }, [railProducts, activeIndex, hoveredIndex, isTablet, openClearance, gapStep, dragNudgeX]);
-
   if (railProducts.length === 0) {
     return null;
   }
@@ -439,6 +606,7 @@ export function ClothingRailHero({
 
   return (
     <section
+      ref={sectionRef}
       aria-label="Interactive Ethnic Wear Boutique Rail"
       onMouseEnter={() => setIsInteracting(true)}
       onMouseLeave={() => {
@@ -454,10 +622,10 @@ export function ClothingRailHero({
       onKeyDown={handleKeyDown}
       className="relative overflow-hidden bg-ivory border-b border-border"
     >
-      {/* Warm atelier ambient backdrop & subtle central spotlight behind active ensemble */}
+      {/* Subtle atelier ambient spotlight & soft floor gradient */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_55%_at_50%_46%,rgba(255,255,255,0.72)_0%,rgba(250,249,240,0)_72%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_55%_at_50%_46%,rgba(255,255,255,0.75)_0%,rgba(250,249,240,0)_74%)]"
       />
       <div
         aria-hidden="true"
@@ -499,7 +667,7 @@ export function ClothingRailHero({
           aria-label="Interactive boutique clothing rail"
           className="relative mt-4 sm:mt-6"
         >
-          {/* Subtle drag hint above rail on desktop */}
+          {/* Subtle boutique guidance bar */}
           <div className="mb-2.5 flex items-center justify-between text-[11px] font-sans text-ink-secondary/85 px-1">
             <span className="inline-flex items-center gap-1.5 uppercase tracking-[0.16em]">
               <MoveHorizontal className="w-3.5 h-3.5 text-brand-secondary" aria-hidden="true" />
@@ -510,29 +678,55 @@ export function ClothingRailHero({
             </span>
           </div>
 
-          {/* Interactive Grab/Drag Stage */}
+          {/* Interactive Grab/Drag & Cursor Proximity Stage */}
           <div
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
+            ref={stageRef}
+            onPointerDown={handleStagePointerDown}
+            onPointerMove={handleStagePointerMove}
             onPointerUp={endPointerDrag}
             onPointerCancel={endPointerDrag}
+            onPointerLeave={handleStagePointerLeave}
             style={{ height: garmentHeight + 58 }}
             className="relative w-full overflow-hidden touch-pan-y cursor-grab active:cursor-grabbing"
           >
+            {/* Refined Floating Cursor Indicator (Desktop fine-pointer only, non-blocking) */}
+            {isFinePointer && !reducedMotion && (
+              <div
+                ref={cursorPillRef}
+                aria-hidden="true"
+                style={{ opacity: 0, willChange: 'transform, opacity' }}
+                className="pointer-events-none absolute top-0 left-0 z-[60] rounded-full bg-brand-green/92 px-2.5 py-1 text-[9.5px] font-sans font-medium uppercase tracking-[0.16em] text-ivory shadow-[0_6px_16px_rgba(38,53,31,0.22)] border border-[#C59E54]/60 transition-opacity duration-200 whitespace-nowrap"
+              >
+                Drag to Explore
+              </div>
+            )}
+
             {/* Physical Cylindrical Brushed Antique-Gold Rail Bar & Forest-Green End Caps */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-1 sm:inset-x-4 lg:inset-x-8 top-[6px] z-10 flex items-center"
+              className="pointer-events-none absolute inset-x-1 sm:inset-x-2 lg:inset-x-6 top-[6px] z-10 flex items-center"
             >
               {/* Left architectural end-cap */}
               <div className="relative h-6 w-3.5 sm:w-4 rounded-l-[4px] rounded-r-[2px] bg-gradient-to-b from-[#3A5922] via-brand-green to-[#192B0B] border border-[#C59E54]/70 shadow-[0_3px_6px_rgba(38,53,31,0.28)] shrink-0">
                 <div className="absolute inset-y-1 right-0 w-[2px] bg-[#D9BA7A]/70" />
               </div>
 
-              {/* Cylindrical Antique-Gold Metallic Rod */}
-              <div className="relative h-[10px] sm:h-[12px] flex-1 bg-gradient-to-b from-[#EFE0BD] via-[#B8924C] via-45% to-[#694E22] shadow-[0_5px_12px_rgba(38,53,31,0.22)]">
-                {/* Specular highlight ridge */}
+              {/* Cylindrical Antique-Gold Metallic Rod with gentle traveling light sheen */}
+              <div className="relative h-[10px] sm:h-[12px] flex-1 overflow-hidden bg-gradient-to-b from-[#EFE0BD] via-[#B8924C] via-45% to-[#694E22] shadow-[0_5px_12px_rgba(38,53,31,0.22)]">
                 <div className="absolute inset-x-0 top-[2px] h-[2px] bg-white/45" />
+                {!reducedMotion && isInView && !isTabHidden && (
+                  <motion.div
+                    initial={{ x: '-30%' }}
+                    animate={{ x: '130%' }}
+                    transition={{
+                      duration: 5.2,
+                      repeat: Infinity,
+                      repeatDelay: 2.8,
+                      ease: 'easeInOut',
+                    }}
+                    className="absolute inset-y-0 w-36 bg-gradient-to-r from-transparent via-white/55 to-transparent"
+                  />
+                )}
               </div>
 
               {/* Right architectural end-cap */}
@@ -541,7 +735,7 @@ export function ClothingRailHero({
               </div>
             </div>
 
-            {/* Soft edge fades on mobile so peeking side garments blend gracefully */}
+            {/* Soft edge fades on mobile/tablet */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-y-0 left-0 w-8 sm:hidden bg-gradient-to-r from-ivory to-transparent z-40"
@@ -579,6 +773,9 @@ export function ClothingRailHero({
                     swingRef={(el) => {
                       swingRefs.current[idx] = el;
                     }}
+                    floatRef={(el) => {
+                      floatRefs.current[idx] = el;
+                    }}
                     onSelect={(selectedIdx) => selectGarment(selectedIdx, true)}
                     onHoverStart={handleHoverStart}
                     onHoverEnd={handleHoverEnd}
@@ -590,17 +787,19 @@ export function ClothingRailHero({
             {/* Subtle Left / Right Rail Navigation Buttons */}
             <button
               type="button"
+              data-rail-control="true"
               onClick={handlePrev}
               aria-label="Previous garment on rail"
-              className="absolute left-0 sm:left-2 top-1/2 -translate-y-1/2 z-50 h-9 w-9 sm:h-10 sm:w-10 rounded-full bg-ivory/90 border border-border text-ink shadow-sm hover:bg-brand-green hover:text-white hover:border-brand-green flex items-center justify-center transition-colors"
+              className="absolute left-0 sm:left-2 top-1/2 -translate-y-1/2 z-50 h-9 w-9 sm:h-10 sm:w-10 rounded-full bg-ivory/95 border border-border text-ink shadow-sm hover:bg-brand-green hover:text-white hover:border-brand-green flex items-center justify-center transition-colors"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               type="button"
+              data-rail-control="true"
               onClick={handleNext}
               aria-label="Next garment on rail"
-              className="absolute right-0 sm:right-2 top-1/2 -translate-y-1/2 z-50 h-9 w-9 sm:h-10 sm:w-10 rounded-full bg-ivory/90 border border-border text-ink shadow-sm hover:bg-brand-green hover:text-white hover:border-brand-green flex items-center justify-center transition-colors"
+              className="absolute right-0 sm:right-2 top-1/2 -translate-y-1/2 z-50 h-9 w-9 sm:h-10 sm:w-10 rounded-full bg-ivory/95 border border-border text-ink shadow-sm hover:bg-brand-green hover:text-white hover:border-brand-green flex items-center justify-center transition-colors"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -638,12 +837,15 @@ export function ClothingRailHero({
               {!reducedMotion && (
                 <button
                   type="button"
-                  onClick={() => setIsUserPaused((prev) => !prev)}
-                  aria-label={isUserPaused ? 'Resume rail showcase' : 'Pause rail showcase'}
-                  title={isUserPaused ? 'Resume showcase' : 'Pause showcase'}
+                  onClick={() => {
+                    setIsExplicitlyPaused((prev) => !prev);
+                    setIsIdlePaused(false);
+                  }}
+                  aria-label={isExplicitlyPaused ? 'Resume rail showcase' : 'Pause rail showcase'}
+                  title={isExplicitlyPaused ? 'Resume showcase' : 'Pause showcase'}
                   className="inline-flex items-center gap-1.5 rounded-[4px] border border-border bg-white/85 px-2.5 py-1 font-sans text-[11px] font-medium text-ink-secondary hover:border-brand-green hover:text-brand-green transition-colors"
                 >
-                  {isUserPaused ? (
+                  {isExplicitlyPaused ? (
                     <>
                       <Play className="w-3 h-3" aria-hidden="true" />
                       <span className="hidden sm:inline">Play</span>
@@ -668,7 +870,7 @@ export function ClothingRailHero({
               initial={reducedMotion ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
-              transition={{ duration: reducedMotion ? 0.01 : 0.24, ease: 'easeOut' }}
+              transition={{ duration: reducedMotion ? 0.01 : 0.26, ease: 'easeOut' }}
               className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8 items-center"
             >
               {/* Craft & Silhouette Info */}
@@ -723,8 +925,8 @@ export function ClothingRailHero({
                                 ...prev,
                                 [activeProduct.id]: cIdx,
                               }));
-                              impulseGarment(activeIndex, 10);
-                              setIsUserPaused(true);
+                              impulseGarment(activeIndex, 9);
+                              triggerManualPause();
                             }}
                             aria-label={`Preview color ${color.name}`}
                             aria-pressed={isColorActive}
