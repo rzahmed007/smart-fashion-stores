@@ -16,54 +16,10 @@ interface IntroSequenceContextValue {
   introPhase: IntroPhase;
   /** Flips true after initial DOM paint (double-rAF), ensuring CSS keyframes start at 0ms. */
   animationsReady: boolean;
-  /** True only when this load started with the full animated intro active. */
+  /** True only when this document load ran the full animated intro sequence. */
   shouldChoreographEntrance: boolean;
   /** Mirrors prefers-reduced-motion media query cleanly. */
   prefersReducedMotion: boolean;
-}
-
-const INTRO_SESSION_KEY = 'sfs_brand_intro_v2_played';
-const DEV_FORCE_STORAGE_KEY = 'sfs_dev_force_intro';
-
-function isDevEnvironment(): boolean {
-  const meta = import.meta as unknown as { env?: { DEV?: boolean } };
-  if (meta.env?.DEV === true) return true;
-  if (typeof window !== 'undefined') {
-    const h = window.location.hostname;
-    return h === 'localhost' || h === '127.0.0.1';
-  }
-  return false;
-}
-
-function isDevForcedIntro(): boolean {
-  if (!isDevEnvironment() || typeof window === 'undefined') return false;
-  try {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('intro') === '1' || params.get('replayIntro') === '1') {
-      return true;
-    }
-    return window.localStorage.getItem(DEV_FORCE_STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function readShouldPlayIntroOnMount(): boolean {
-  if (typeof window === 'undefined') return false;
-  if (isDevForcedIntro()) return true;
-  try {
-    return window.sessionStorage.getItem(INTRO_SESSION_KEY) !== '1';
-  } catch {
-    return true;
-  }
-}
-
-function writeIntroPlayedFlag(): void {
-  try {
-    window.sessionStorage.setItem(INTRO_SESSION_KEY, '1');
-  } catch {
-    // Ignore storage restrictions in private browsing modes
-  }
 }
 
 function readReducedMotion(): boolean {
@@ -78,45 +34,19 @@ const IntroSequenceContext = createContext<IntroSequenceContextValue>({
   prefersReducedMotion: false,
 });
 
+/**
+ * Coordinates intro playback once per full browser document load.
+ * Full page loads (initial visit, F5 / Ctrl+R / browser refresh, direct URLs,
+ * new tabs) start a fresh React tree and play the complete intro, whereas internal
+ * React Router navigations preserve the completed in-memory `done` state.
+ */
 export function IntroSequenceProvider({ children }: { children: ReactNode }) {
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(readReducedMotion);
-  const [shouldPlaySession] = useState<boolean>(() => readShouldPlayIntroOnMount());
-  const [introPhase, setIntroPhase] = useState<IntroPhase>(() =>
-    shouldPlaySession ? 'playing' : 'done'
-  );
-  const [animationsReady, setAnimationsReady] = useState<boolean>(() => !shouldPlaySession);
+  const [introPhase, setIntroPhase] = useState<IntroPhase>('playing');
+  const [animationsReady, setAnimationsReady] = useState<boolean>(false);
 
   // Synced to the painted frame when animationsReady becomes true (immune to StrictMode double-mount)
   const timelineStartRef = useRef<number | null>(null);
-
-  // Expose a convenient development helper on window for QA/testing
-  useEffect(() => {
-    if (!isDevEnvironment() || typeof window === 'undefined') return;
-    const w = window as unknown as {
-      __replayIntro?: () => void;
-      __setForceIntro?: (enabled: boolean) => void;
-    };
-    w.__replayIntro = () => {
-      try {
-        window.sessionStorage.removeItem(INTRO_SESSION_KEY);
-      } catch {
-        // Ignore
-      }
-      window.location.reload();
-    };
-    w.__setForceIntro = (enabled: boolean) => {
-      try {
-        if (enabled) window.localStorage.setItem(DEV_FORCE_STORAGE_KEY, '1');
-        else window.localStorage.removeItem(DEV_FORCE_STORAGE_KEY);
-      } catch {
-        // Ignore
-      }
-    };
-    return () => {
-      delete w.__replayIntro;
-      delete w.__setForceIntro;
-    };
-  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -127,9 +57,9 @@ export function IntroSequenceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Wait for two animation frames after mount before starting both CSS animations
-  // and JS exit timers, preventing homepage layout cost or StrictMode from eating Stage 1.
+  // and JS exit timers, preventing initial layout work or StrictMode from dropping frames.
   useEffect(() => {
-    if (!shouldPlaySession || introPhase !== 'playing' || animationsReady) return;
+    if (introPhase !== 'playing' || animationsReady) return;
 
     let raf1 = 0;
     let raf2 = 0;
@@ -149,16 +79,15 @@ export function IntroSequenceProvider({ children }: { children: ReactNode }) {
       if (raf1) window.cancelAnimationFrame(raf1);
       if (raf2) window.cancelAnimationFrame(raf2);
     };
-  }, [shouldPlaySession, introPhase, animationsReady]);
+  }, [introPhase, animationsReady]);
 
   const markComplete = useCallback(() => {
-    writeIntroPlayedFlag();
     setIntroPhase('done');
   }, []);
 
   // Schedule exit & completion strictly relative to timelineStartRef after animationsReady flips true.
   useEffect(() => {
-    if (!shouldPlaySession || !animationsReady || introPhase === 'done') return;
+    if (!animationsReady || introPhase === 'done') return;
 
     if (timelineStartRef.current === null) {
       timelineStartRef.current = performance.now();
@@ -183,16 +112,16 @@ export function IntroSequenceProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(exitTimer);
       window.clearTimeout(doneTimer);
     };
-  }, [shouldPlaySession, animationsReady, introPhase, prefersReducedMotion, markComplete]);
+  }, [animationsReady, introPhase, prefersReducedMotion, markComplete]);
 
   const value = useMemo<IntroSequenceContextValue>(
     () => ({
       introPhase,
       animationsReady,
-      shouldChoreographEntrance: shouldPlaySession && !prefersReducedMotion,
+      shouldChoreographEntrance: !prefersReducedMotion,
       prefersReducedMotion,
     }),
-    [introPhase, animationsReady, shouldPlaySession, prefersReducedMotion]
+    [introPhase, animationsReady, prefersReducedMotion]
   );
 
   return (
