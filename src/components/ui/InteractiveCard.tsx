@@ -41,10 +41,10 @@ export const INTERACTIVE_CARD_PRESETS: Record<InteractiveCardVariant, VariantCon
     hoverShadowClass: 'hover:shadow-[0_22px_40px_-14px_rgba(38,63,18,0.26)]',
   },
   editorial: {
-    maxTilt: 5,
+    maxTilt: 5.5,
     hoverLiftY: -5,
-    hoverScale: 1.01,
-    perspective: 1050,
+    hoverScale: 1.012,
+    perspective: 1000,
     imageZoom: 1.045,
     imagePan: 5,
     showGlare: true,
@@ -52,15 +52,15 @@ export const INTERACTIVE_CARD_PRESETS: Record<InteractiveCardVariant, VariantCon
     hoverShadowClass: 'hover:shadow-[0_20px_38px_-16px_rgba(38,63,18,0.24)]',
   },
   product: {
-    maxTilt: 3.5,
-    hoverLiftY: -5,
-    hoverScale: 1.01,
-    perspective: 1050,
-    imageZoom: 1.04,
-    imagePan: 3,
-    showGlare: false,
+    maxTilt: 6,
+    hoverLiftY: -6,
+    hoverScale: 1.016,
+    perspective: 900,
+    imageZoom: 1.055,
+    imagePan: 4,
+    showGlare: true,
     showAccentBar: false,
-    hoverShadowClass: 'hover:shadow-[0_18px_32px_-16px_rgba(38,63,18,0.2)]',
+    hoverShadowClass: 'hover:shadow-[0_20px_36px_-14px_rgba(38,63,18,0.22)]',
   },
   minimal: {
     maxTilt: 2.5,
@@ -280,4 +280,21 @@ export function InteractiveImage({
   );
 }
 
-export { CardItem as InteractiveCardItem, use3DCard };
+export function InteractiveGlare({ opacity = 0.16 }: { opacity?: number }) {
+  const { isHovered, tiltEnabled, pointerPxX, pointerPxY } = use3DCard();
+  const glareBackground = useMotionTemplate`radial-gradient(240px circle at ${pointerPxX}px ${pointerPxY}px, rgba(255, 250, 236, ${opacity}), transparent 72%)`;
+
+  if (!tiltEnabled) return null;
+
+  return (
+    <motion.div
+      aria-hidden="true"
+      style={{ background: glareBackground }}
+      animate={{ opacity: isHovered ? 1 : 0 }}
+      transition={{ duration: 0.24 }}
+      className="pointer-events-none absolute inset-0 z-10"
+    />
+  );
+}
+
+export { InteractiveCard as Interactive3DCard, CardItem as InteractiveCardItem, use3DCard };

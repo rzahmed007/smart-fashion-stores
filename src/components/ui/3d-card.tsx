@@ -130,6 +130,12 @@ export function CardContainer({
     normY.set(0);
   };
 
+  const resetTilt = () => {
+    setIsHovered(false);
+    normX.set(0);
+    normY.set(0);
+  };
+
   const contextValue = React.useMemo<Card3DContextValue>(
     () => ({
       isHovered,
@@ -166,6 +172,9 @@ export function CardContainer({
           onPointerEnter={handlePointerEnter}
           onPointerMove={handlePointerMove}
           onPointerLeave={handlePointerLeave}
+          onPointerCancel={resetTilt}
+          data-3d-card-container="true"
+          data-hovered={isHovered ? 'true' : 'false'}
           style={
             tiltEnabled
               ? {
