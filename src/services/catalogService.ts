@@ -149,13 +149,35 @@ export const catalogService = {
     let hasBestSellers = false;
 
     for (const p of products) {
+      if (p.price < minPrice) minPrice = p.price;
+      if (p.price > maxPrice) maxPrice = p.price;
+      if (p.sizes.some((s) => s.inStock)) inStockCount++;
+      else outOfStockCount++;
+      if (p.rating > 0) hasRatings = true;
+      if (p.isBestSeller) hasBestSellers = true;
+
+      categoryCountMap.set(p.category, (categoryCountMap.get(p.category) ?? 0) + 1);
+
       for (const c of p.colors) {
         if (!colorMap.has(c.name)) colorMap.set(c.name, c.hex);
       }
       for (const s of p.sizes ?? []) {
         sizeSet.add(s.size);
       }
+      if (p.fabric) {
+        for (const fam of FABRIC_FAMILIES) {
+          if (p.fabric.toLowerCase().includes(fam.toLowerCase())) {
+            fabricSet.add(fam);
+          }
+        }
+      }
+      for (const occ of p.occasion ?? []) {
+        occasionSet.add(occ);
+      }
     }
+
+    const safeMin = minPrice === Infinity ? 0 : Math.floor(minPrice / 100) * 100;
+    const safeMax = maxPrice === 0 ? 10000 : Math.ceil(maxPrice / 100) * 100;
 
     const orderedSizes: ProductSize[] = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'Free Size'];
     return {

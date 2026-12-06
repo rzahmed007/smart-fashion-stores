@@ -17,6 +17,7 @@ interface CheckoutOrderSummaryProps {
   couponMessage: string | null;
   shippingFee: number;
   total: number;
+  isSubmitting?: boolean;
   isBuyNowMode?: boolean;
   onUpdateQuantity?: (itemId: string, quantity: number) => void;
   onCouponInputChange: (value: string) => void;
@@ -34,6 +35,7 @@ function SummaryBody({
   couponMessage,
   shippingFee,
   total,
+  isSubmitting = false,
   isBuyNowMode = false,
   onUpdateQuantity,
   onCouponInputChange,

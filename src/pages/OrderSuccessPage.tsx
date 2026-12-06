@@ -1,26 +1,13 @@
-import { useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { ArrowRight, CheckCircle2, Info, PackageCheck, Truck } from 'lucide-react';
+import { ArrowRight, CheckCircle2, PackageCheck, Truck } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { OrderSummary } from '@/types';
 import { Button } from '@/components/ui/Button';
-import { ReceiptCheckout, type ReceiptItem } from '@/components/ui/receipt-checkout';
 import { formatPrice } from '@/utils/format';
-
-/**
- * Converts integer/decimal INR rupee amounts cleanly into integer paise (₹1 = 100 paise)
- * so the ReceiptCheckout minor-unit convention never causes rounding errors or /100 display bugs.
- */
-function toMinorPaise(rupees: number): number {
-  return Math.max(0, Math.round(rupees * 100));
-}
 
 export default function OrderSuccessPage() {
   const location = useLocation();
   const lastOrder = useCartStore((s) => s.lastOrder);
-  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const stateOrder = (location.state as { order?: OrderSummary } | null)?.order;
   const order = stateOrder ?? lastOrder;
 

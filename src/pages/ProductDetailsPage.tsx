@@ -115,6 +115,19 @@ export default function ProductDetailsPage() {
     }
   }, [product, addRecentlyViewed]);
 
+  const galleryImages = useMemo(() => {
+    if (!product) return [];
+    const colorImg = selectedColor?.image;
+    const base = [...product.images];
+    if (colorImg && !base.includes(colorImg)) {
+      return [colorImg, ...base];
+    }
+    if (colorImg) {
+      return [colorImg, ...base.filter((img) => img !== colorImg)];
+    }
+    return base;
+  }, [product, selectedColor]);
+
   if (!product) {
     return (
       <section className="py-20 bg-ivory">
@@ -130,18 +143,6 @@ export default function ProductDetailsPage() {
       </section>
     );
   }
-
-  const galleryImages = useMemo(() => {
-    const colorImg = selectedColor?.image;
-    const base = [...product.images];
-    if (colorImg && !base.includes(colorImg)) {
-      return [colorImg, ...base];
-    }
-    if (colorImg) {
-      return [colorImg, ...base.filter((img) => img !== colorImg)];
-    }
-    return base;
-  }, [product.images, selectedColor]);
 
   const activeImage = galleryImages[activeImageIdx] || galleryImages[0];
   const discountPercent = product.originalPrice
