@@ -343,9 +343,8 @@ export const useCartStore = create<CartState>()(
               await woocommerceApi.removeCartItem(key);
             }
           }
-          woocommerceApi.clearCartSession();
         } catch {
-          // Preserve cleared local state and session for retry if server removal fails
+          // Preserve cleared local state for retry if server removal fails
         }
       },
 
