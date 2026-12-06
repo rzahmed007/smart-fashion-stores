@@ -6,6 +6,7 @@ export type MusePoseState =
   | 'coveringEyes'
   | 'peeking'
   | 'reassuring'
+  | 'concerned'
   | 'welcoming';
 
 export type MuseOutfit = 'anarkali' | 'kurti';
