@@ -21,7 +21,7 @@ interface CartState {
     selectedColor: ColorVariant,
     selectedSize: ProductSize,
     quantity?: number
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   setBuyNowItem: (
     product: Product,
     selectedColor: ColorVariant,
@@ -142,10 +142,10 @@ export const useCartStore = create<CartState>()(
         const numericId = Number(product.id);
         if (!Number.isFinite(numericId) || numericId <= 0) {
           set({ cartError: 'Invalid product ID.' });
-          return;
+          return false;
         }
         const safeQty = Math.max(1, Math.floor(quantity));
-        if (inFlightCartRequest) return;
+        if (inFlightCartRequest) return false;
         inFlightCartRequest = true;
         set({ isSyncing: true, cartError: null });
 
@@ -163,11 +163,13 @@ export const useCartStore = create<CartState>()(
             return mapWCItemToCartItem(wcItem, match);
           });
           set({ wcCart, items: mapped, isSyncing: false });
+          return true;
         } catch (err) {
           set({
             isSyncing: false,
             cartError: err instanceof Error ? err.message : 'Unable to add item to cart.',
           });
+          return false;
         } finally {
           inFlightCartRequest = false;
         }

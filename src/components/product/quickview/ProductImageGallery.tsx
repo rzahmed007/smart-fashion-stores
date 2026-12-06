@@ -35,11 +35,13 @@ export function ProductImageGallery({
   const canHover = useMediaQuery('(hover: hover) and (pointer: fine)');
   const [isHovering, setIsHovering] = useState(false);
   const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 50 });
+  const [wideImages, setWideImages] = useState<Record<string, boolean>>({});
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const safeImages = images.length > 0 ? images : ['/images/hero-1.jpg'];
   const clampedIdx = Math.min(Math.max(0, activeIndex), safeImages.length - 1);
   const activeSrc = safeImages[clampedIdx];
+  const isActiveWide = Boolean(wideImages[activeSrc]);
 
   // Preload adjacent gallery images to prevent flicker during transitions
   useEffect(() => {
@@ -113,39 +115,53 @@ export function ProductImageGallery({
           delay: reducedMotion ? 0 : 0.08,
           ease: GALLERY_EASE,
         }}
-        className="relative aspect-[3/4] w-full overflow-hidden md:flex-1 md:min-h-[420px] select-none"
+        className="relative aspect-[4/5] max-h-[46dvh] md:aspect-[3/4] md:max-h-none w-full overflow-hidden md:flex-1 md:min-h-[420px] select-none bg-[#F4F1EA]"
         onMouseEnter={() => canHover && setIsHovering(true)}
         onMouseLeave={() => setIsHovering(false)}
         onMouseMove={handlePointerMove}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
-        <AnimatePresence mode="sync" initial={false}>
-          <motion.img
-            key={activeSrc}
-            src={activeSrc}
-            alt={`${productName} — view ${clampedIdx + 1}`}
-            loading={clampedIdx === 0 ? 'eager' : 'lazy'}
-            decoding="async"
-            initial={reducedMotion ? false : { opacity: 0, scale: 1.035 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={reducedMotion ? undefined : { opacity: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.3, ease: GALLERY_EASE }}
-            style={
-              isHovering && canHover && !reducedMotion
-                ? {
-                    transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
-                    transform: 'scale(1.16)',
-                  }
-                : undefined
-            }
-            className={cn(
-              'absolute inset-0 h-full w-full object-cover object-top transition-transform duration-300 ease-out will-change-transform',
-              canHover ? 'cursor-zoom-in' : 'cursor-pointer'
-            )}
-            onClick={onOpenLightbox}
-          />
-        </AnimatePresence>
+        <div
+          style={
+            isHovering && canHover && !reducedMotion
+              ? {
+                  transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
+                  transform: 'scale(1.16)',
+                }
+              : { transform: 'scale(1)' }
+          }
+          className="relative h-full w-full transition-transform duration-300 ease-out will-change-transform"
+        >
+          <AnimatePresence mode="sync" initial={false}>
+            <motion.img
+              key={activeSrc}
+              src={activeSrc}
+              alt={`${productName} — view ${clampedIdx + 1}`}
+              loading={clampedIdx === 0 ? 'eager' : 'lazy'}
+              decoding="async"
+              onLoad={(e) => {
+                const { naturalWidth, naturalHeight } = e.currentTarget;
+                if (naturalWidth > 0 && naturalHeight > 0) {
+                  const isWide = naturalWidth / naturalHeight > 0.88;
+                  setWideImages((prev) =>
+                    prev[activeSrc] === isWide ? prev : { ...prev, [activeSrc]: isWide }
+                  );
+                }
+              }}
+              initial={reducedMotion ? false : { opacity: 0, scale: 1.035 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={reducedMotion ? undefined : { opacity: 0 }}
+              transition={{ duration: reducedMotion ? 0 : 0.3, ease: GALLERY_EASE }}
+              className={cn(
+                'absolute inset-0 h-full w-full',
+                isActiveWide ? 'object-contain p-1.5' : 'object-cover object-top',
+                canHover ? 'cursor-zoom-in' : 'cursor-pointer'
+              )}
+              onClick={onOpenLightbox}
+            />
+          </AnimatePresence>
+        </div>
 
         {/* Fullscreen Lightbox Trigger Pill */}
         <button
