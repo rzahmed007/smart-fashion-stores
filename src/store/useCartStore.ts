@@ -330,19 +330,26 @@ export const useCartStore = create<CartState>()(
       },
 
       clearCart: () => {
-        const serverKeys = (get().wcCart?.items ?? [])
-          .map((item) => item.key)
-          .filter(Boolean);
+        const currentWcItems = get().wcCart?.items ?? [];
         set({ items: [], wcCart: null, cartError: null });
-        if (serverKeys.length > 0) {
-          void Promise.allSettled(
-            serverKeys.map((key) => woocommerceApi.removeCartItem(key))
-          ).finally(() => {
+        void (async () => {
+          try {
+            let serverKeys = currentWcItems.map((item) => item.key).filter(Boolean);
+            if (serverKeys.length === 0) {
+              const serverCart = await woocommerceApi.getCart();
+              serverKeys = (serverCart.items ?? []).map((item) => item.key).filter(Boolean);
+            }
+            if (serverKeys.length > 0) {
+              await Promise.allSettled(
+                serverKeys.map((key) => woocommerceApi.removeCartItem(key))
+              );
+            }
+          } catch {
+            // Preserve cleared local state even if server sync fails
+          } finally {
             woocommerceApi.clearCartSession();
-          });
-        } else {
-          woocommerceApi.clearCartSession();
-        }
+          }
+        })();
       },
 
       setLastOrder: (order) => set({ lastOrder: order }),
