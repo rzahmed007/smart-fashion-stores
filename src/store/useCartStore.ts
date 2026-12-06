@@ -339,14 +339,13 @@ export const useCartStore = create<CartState>()(
             serverKeys = (serverCart.items ?? []).map((item) => item.key).filter(Boolean);
           }
           if (serverKeys.length > 0) {
-            await Promise.allSettled(
-              serverKeys.map((key) => woocommerceApi.removeCartItem(key))
-            );
+            for (const key of serverKeys) {
+              await woocommerceApi.removeCartItem(key);
+            }
           }
-        } catch {
-          // Preserve cleared local state even if server sync fails
-        } finally {
           woocommerceApi.clearCartSession();
+        } catch {
+          // Preserve cleared local state and session for retry if server removal fails
         }
       },
 
