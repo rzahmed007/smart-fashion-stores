@@ -13,7 +13,7 @@ const STANDARD_SHIPPING_FEE = 150;
 
 export default function CartPage() {
   const navigate = useNavigate();
-  const { items, updateQuantity, updateVariant, removeItem } = useCartStore();
+  const { items, updateQuantity, updateVariant, removeItem, isSyncing, cartError, clearCartError } = useCartStore();
   const { productIds: wishlistIds, toggleWishlist } = useWishlistStore();
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -51,6 +51,22 @@ export default function CartPage() {
             <Link to="/shop">Continue Shopping</Link>
           </Button>
         </div>
+
+        {cartError && (
+          <div
+            role="alert"
+            className="mt-6 flex items-center justify-between gap-3 rounded-[4px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            <span>{cartError}</span>
+            <button
+              type="button"
+              onClick={clearCartError}
+              className="text-xs font-semibold hover:underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {items.length === 0 ? (
           <div className="mt-8 bg-white border border-border rounded-[4px] px-6 py-16 text-center">
@@ -193,9 +209,10 @@ export default function CartPage() {
                         <div className="inline-flex items-center border border-border rounded-[4px] bg-white">
                           <button
                             type="button"
+                            disabled={isSyncing}
                             onClick={() => updateQuantity(item.id, item.quantity - 1)}
                             aria-label="Decrease quantity"
-                            className="h-8 w-8 flex items-center justify-center text-ink hover:bg-ivory"
+                            className="h-8 w-8 flex items-center justify-center text-ink hover:bg-ivory disabled:opacity-40"
                           >
                             <Minus className="w-3.5 h-3.5" />
                           </button>
@@ -210,7 +227,7 @@ export default function CartPage() {
                                 Math.min(currentSizeStock, item.quantity + 1)
                               )
                             }
-                            disabled={item.quantity >= currentSizeStock}
+                            disabled={isSyncing || item.quantity >= currentSizeStock}
                             aria-label="Increase quantity"
                             className="h-8 w-8 flex items-center justify-center text-ink hover:bg-ivory disabled:opacity-40"
                           >
@@ -229,8 +246,9 @@ export default function CartPage() {
                           </button>
                           <button
                             type="button"
+                            disabled={isSyncing}
                             onClick={() => removeItem(item.id)}
-                            className="inline-flex items-center gap-1.5 font-sans text-xs text-ink-secondary hover:text-red-700 transition-colors"
+                            className="inline-flex items-center gap-1.5 font-sans text-xs text-ink-secondary hover:text-red-700 transition-colors disabled:opacity-40"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                             <span>Remove</span>

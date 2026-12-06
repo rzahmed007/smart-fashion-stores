@@ -11,9 +11,10 @@ if (!defined('ABSPATH')) {
 
 function sfs_allowed_origins(): array {
     return [
-        'https://smartfashionstore.in',
-        'https://www.smartfashionstore.in',
+        'https://smartfashionstores.in',
+        'https://www.smartfashionstores.in',
         'http://localhost:5173',
+        'http://127.0.0.1:5173',
     ];
 }
 

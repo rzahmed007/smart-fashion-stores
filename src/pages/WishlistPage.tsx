@@ -20,19 +20,29 @@ function WishlistCard({ product }: { product: Product }) {
   const [selectedColor, setSelectedColor] = useState<ColorVariant>(product.colors[0]);
   const [selectedSize, setSelectedSize] = useState<ProductSize | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isMoving, setIsMoving] = useState(false);
 
   const displayImage = selectedColor?.image || product.images[0];
   const discount = product.originalPrice
     ? calculateDiscountPercent(product.originalPrice, product.price)
     : 0;
 
-  const handleMoveToBag = () => {
+  const handleMoveToBag = async () => {
+    if (isMoving) return;
     if (!selectedSize) {
       setError('Please select a size to move to bag.');
       return;
     }
     setError(null);
-    addItem(product, selectedColor, selectedSize, 1);
+    setIsMoving(true);
+    const ok = await addItem(product, selectedColor, selectedSize, 1);
+    setIsMoving(false);
+    if (!ok) {
+      setError(
+        useCartStore.getState().cartError || 'Unable to move item to bag. Please try again.'
+      );
+      return;
+    }
     toggleWishlist(product.id);
     openCart();
   };
@@ -157,11 +167,12 @@ function WishlistCard({ product }: { product: Product }) {
               type="button"
               variant="primary"
               size="sm"
+              disabled={isMoving}
               onClick={handleMoveToBag}
               className="w-full"
             >
               <ShoppingBag className="w-3.5 h-3.5" />
-              <span>Move to Bag</span>
+              <span>{isMoving ? 'Adding...' : 'Move to Bag'}</span>
             </Button>
           </div>
         </div>

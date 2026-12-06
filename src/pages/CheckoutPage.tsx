@@ -13,7 +13,7 @@ import {
 import { useCartStore } from '@/store/useCartStore';
 import { useCustomerStore } from '@/store/useCustomerStore';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { woocommerceApi } from '@/services/woocommerceApi';
+import { woocommerceApi, type CartSessionSnapshot } from '@/services/woocommerceApi';
 import { parseMinorUnitPrice } from '@/services/woocommerceMapper';
 import {
   loadRazorpayScript,
@@ -486,16 +486,17 @@ export default function CheckoutPage() {
     }
   };
 
-  const finalizeOrderSuccess = (order: OrderSummary, usedIsolatedToken: boolean, savedToken: string | null) => {
+  const finalizeOrderSuccess = (
+    order: OrderSummary,
+    usedIsolatedToken: boolean,
+    savedSnapshot: CartSessionSnapshot | null
+  ) => {
     setLastOrder(order);
     if (isBuyNowMode && buyNowItem) {
       clearBuyNowItem();
-      if (usedIsolatedToken && savedToken) {
-        try {
-          localStorage.setItem('sfs_wc_cart_token', savedToken);
-        } catch {
-          // ignore
-        }
+      if (usedIsolatedToken) {
+        woocommerceApi.restoreCartSession(savedSnapshot);
+        void useCartStore.getState().syncCart();
       }
     } else {
       clearCart();
@@ -538,22 +539,12 @@ export default function CheckoutPage() {
     const orderTotal = total;
     const selectedMethodSnapshot = paymentMethod;
 
-    const savedCartToken =
-      typeof localStorage !== 'undefined' ? localStorage.getItem('sfs_wc_cart_token') : null;
-    const savedNonce =
-      typeof localStorage !== 'undefined' ? localStorage.getItem('sfs_wc_store_nonce') : null;
     const usedIsolatedBuyNow = Boolean(isBuyNowMode && buyNowItem);
+    const savedSessionSnapshot = usedIsolatedBuyNow ? woocommerceApi.snapshotCartSession() : null;
 
     const restoreSavedCartSession = () => {
       if (!usedIsolatedBuyNow) return;
-      try {
-        if (savedCartToken) localStorage.setItem('sfs_wc_cart_token', savedCartToken);
-        else localStorage.removeItem('sfs_wc_cart_token');
-        if (savedNonce) localStorage.setItem('sfs_wc_store_nonce', savedNonce);
-        else localStorage.removeItem('sfs_wc_store_nonce');
-      } catch {
-        // ignore storage errors
-      }
+      woocommerceApi.restoreCartSession(savedSessionSnapshot);
     };
 
     try {
@@ -562,7 +553,7 @@ export default function CheckoutPage() {
         if (!Number.isFinite(numId) || numId <= 0) {
           throw new Error('This item requires live catalog synchronization before checkout.');
         }
-        woocommerceApi.clearCartSession();
+        await woocommerceApi.beginIsolatedCartSession();
         await woocommerceApi.addToCart(numId, buyNowItem.quantity);
       }
 
@@ -622,7 +613,7 @@ export default function CheckoutPage() {
 
       // 1. Cash on Delivery -> Authoritative WC order created, payment settles on delivery
       if (selectedMethodSnapshot === 'cod') {
-        finalizeOrderSuccess(baseOrder, usedIsolatedBuyNow, savedCartToken);
+        finalizeOrderSuccess(baseOrder, usedIsolatedBuyNow, savedSessionSnapshot);
         return;
       }
 
@@ -691,7 +682,7 @@ export default function CheckoutPage() {
                     transactionId: response.razorpay_payment_id,
                   },
                   usedIsolatedBuyNow,
-                  savedCartToken
+                  savedSessionSnapshot
                 );
                 resolve();
               } catch (verifyErr) {
@@ -724,7 +715,7 @@ export default function CheckoutPage() {
         return;
       }
 
-      finalizeOrderSuccess(baseOrder, usedIsolatedBuyNow, savedCartToken);
+      finalizeOrderSuccess(baseOrder, usedIsolatedBuyNow, savedSessionSnapshot);
     } catch (err) {
       restoreSavedCartSession();
       submittedRef.current = false;
