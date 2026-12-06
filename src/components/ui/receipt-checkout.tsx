@@ -39,6 +39,8 @@ export type ReceiptCheckoutProps = {
   stampLabel?: 'PAID' | 'ORDER CONFIRMED' | 'ORDER RECEIVED' | string;
   successMessage?: string;
   supportingMessage?: string;
+  /** Enables tightened editorial vertical spacing and wider paper feed for single-screen desktop confirmation. */
+  compact?: boolean;
   className?: string;
   style?: CSSProperties;
 };
@@ -72,6 +74,7 @@ export function ReceiptCheckout({
   stampLabel = 'ORDER CONFIRMED',
   successMessage = 'Your order has been successfully placed.',
   supportingMessage = "Thank you for choosing Smart Fashion Stores. We can't wait for you to experience your new ensemble.",
+  compact = false,
   className = '',
   style,
 }: ReceiptCheckoutProps) {
@@ -85,6 +88,7 @@ export function ReceiptCheckout({
     couponDiscount,
     authoritativeTotalMinor,
     stampLabel,
+    compact,
   ]);
 
   return (
@@ -113,6 +117,7 @@ export function ReceiptCheckout({
       stampLabel={stampLabel}
       successMessage={successMessage}
       supportingMessage={supportingMessage}
+      compact={compact}
       className={className}
       style={style}
     />
@@ -143,6 +148,7 @@ function ReceiptBody({
   stampLabel,
   successMessage,
   supportingMessage,
+  compact,
   className,
   style,
 }: Required<
@@ -162,6 +168,7 @@ function ReceiptBody({
     | 'stampLabel'
     | 'successMessage'
     | 'supportingMessage'
+    | 'compact'
     | 'className'
   >
 > &
@@ -205,7 +212,7 @@ function ReceiptBody({
         initial={reducedMotion ? false : { opacity: 0, scale: 0.96, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: reducedMotion ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="sfs-receipt-checkout"
+        className={`sfs-receipt-checkout${compact ? ' sfs-rt-compact' : ''}`}
         aria-label={`${storeName} order confirmation receipt`}
       >
         <style>{styles}</style>
@@ -256,37 +263,37 @@ function ReceiptBody({
               transactionId) && (
               <div className="sfs-rt-customer">
                 {customerName && (
-                  <div>
+                  <div className="sfs-rt-cust-row">
                     <span>CUSTOMER</span>
                     <strong>{customerName}</strong>
                   </div>
                 )}
                 {customerContact && (
-                  <div>
+                  <div className="sfs-rt-cust-row">
                     <span>CONTACT</span>
-                    <span>{customerContact}</span>
+                    <span className="sfs-rt-wrap-right">{customerContact}</span>
                   </div>
                 )}
                 {shippingAddress && (
-                  <div>
+                  <div className="sfs-rt-cust-row sfs-rt-cust-full">
                     <span>SHIP TO</span>
                     <span className="sfs-rt-wrap-right">{shippingAddress}</span>
                   </div>
                 )}
                 {paymentLabel && (
-                  <div>
+                  <div className="sfs-rt-cust-row">
                     <span>METHOD</span>
                     <span>{paymentLabel}</span>
                   </div>
                 )}
                 {paymentStatusLabel && (
-                  <div>
-                    <span>PAYMENT STATUS</span>
+                  <div className="sfs-rt-cust-row">
+                    <span>PAYMENT</span>
                     <strong>{paymentStatusLabel}</strong>
                   </div>
                 )}
                 {transactionId && (
-                  <div>
+                  <div className="sfs-rt-cust-row sfs-rt-cust-full">
                     <span>TXN REF</span>
                     <span className="sfs-rt-wrap-right">{transactionId}</span>
                   </div>
@@ -750,18 +757,123 @@ const styles = `
     animation: none;
   }
 }
+/* Compact one-screen desktop preset preserving full content & readability */
+.sfs-rt-compact {
+  width: min(100%, 536px);
+}
+.sfs-rt-compact .sfs-rt-printer {
+  height: 46px;
+  border-radius: 8px;
+}
+.sfs-rt-compact .sfs-rt-printer-top {
+  padding: 5px 14px 0;
+}
+.sfs-rt-compact .sfs-rt-slot {
+  top: 23px;
+  height: 6px;
+}
+.sfs-rt-compact .sfs-rt-feed {
+  margin: -18px auto 0;
+  width: 94%;
+  padding-bottom: 6px;
+}
+.sfs-rt-compact .sfs-rt-paper {
+  padding: 10px 15px 12px;
+}
+.sfs-rt-compact .sfs-rt-heading {
+  padding-bottom: 4px;
+}
+.sfs-rt-compact .sfs-rt-brand {
+  font-size: 15.5px;
+  letter-spacing: 0.12em;
+}
+.sfs-rt-compact .sfs-rt-title {
+  margin-top: 1px;
+  font-size: 8.5px;
+}
+.sfs-rt-compact .sfs-rt-meta {
+  padding: 4px 0;
+  font-size: 9.5px;
+}
+.sfs-rt-compact .sfs-rt-meta-k {
+  font-size: 7.5px;
+}
+.sfs-rt-compact .sfs-rt-customer {
+  padding: 4px 0;
+  gap: 2px 10px;
+  font-size: 9.5px;
+}
+@media (min-width: 640px) {
+  .sfs-rt-compact .sfs-rt-customer {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sfs-rt-compact .sfs-rt-cust-full {
+    grid-column: 1 / -1;
+  }
+}
+.sfs-rt-compact .sfs-rt-columns {
+  margin-top: 4px;
+  font-size: 9px;
+}
+.sfs-rt-compact .sfs-rt-items {
+  margin: 1px 0 3px;
+}
+.sfs-rt-compact .sfs-rt-items li {
+  padding: 3px 0;
+}
+.sfs-rt-compact .sfs-rt-product {
+  font-size: 10.5px;
+  line-height: 1.22;
+}
+.sfs-rt-compact .sfs-rt-product small {
+  font-size: 9px;
+  margin-top: 1px;
+}
+.sfs-rt-compact .sfs-rt-price {
+  font-size: 10.5px;
+}
+.sfs-rt-compact .sfs-rt-summary {
+  padding: 4px 0 2px;
+  font-size: 9.5px;
+}
+.sfs-rt-compact .sfs-rt-summary > div {
+  margin: 1.5px 0;
+}
+.sfs-rt-compact .sfs-rt-summary .sfs-rt-total {
+  font-size: 12.5px;
+  margin-top: 4px;
+  padding-top: 4px;
+}
+.sfs-rt-compact .sfs-rt-status {
+  margin: 5px 0 1px;
+}
+.sfs-rt-compact .sfs-rt-stamp {
+  margin-bottom: 3px;
+  padding: 2px 9px;
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+}
+.sfs-rt-compact .sfs-rt-success-title {
+  font-size: 10px;
+}
+.sfs-rt-compact .sfs-rt-success-msg {
+  font-size: 9px;
+  margin-top: 1px;
+  line-height: 1.25;
+}
+.sfs-rt-compact .sfs-rt-reprint {
+  margin-top: 0;
+  padding: 2px 10px;
+  font-size: 9.5px;
+}
 @media (max-width: 420px) {
-  .sfs-rt-feed {
-    width: 90%;
+  .sfs-rt-feed,
+  .sfs-rt-compact .sfs-rt-feed {
+    width: 92%;
   }
-  .sfs-rt-paper {
-    padding: 18px 14px 20px;
-  }
-  .sfs-rt-product {
-    font-size: 11px;
-  }
-  .sfs-rt-price {
-    font-size: 11px;
+  .sfs-rt-paper,
+  .sfs-rt-compact .sfs-rt-paper {
+    padding: 15px 13px 17px;
   }
 }
 `;

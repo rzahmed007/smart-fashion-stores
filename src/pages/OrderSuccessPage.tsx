@@ -16,6 +16,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { phonepeApi } from '@/services/paymentService';
 import type { OrderSummary } from '@/types';
 import { Button } from '@/components/ui/Button';
+import { formatPrice } from '@/utils/format';
 import {
   ReceiptCheckout,
   toMinorUnits,
@@ -275,35 +276,48 @@ export default function OrderSuccessPage() {
     order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''
   }, ${order.shippingAddress.city}, ${order.shippingAddress.state} — ${order.shippingAddress.pincode}`;
 
-  return (
-    <section className="py-8 sm:py-14 bg-ivory min-h-[82vh] pb-24 lg:pb-16 overflow-x-clip">
-      <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-3xl space-y-8">
-          {/* Calm Luxury Confirmation Banner */}
-          <motion.div
-            initial={reducedMotion ? false : { opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
-            className="text-center space-y-2.5"
-          >
-            <div className="h-12 w-12 mx-auto rounded-full bg-white border border-brand-green/30 flex items-center justify-center text-brand-green shadow-sm">
-              <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
-            </div>
-            <p className="typo-label text-[11px] tracking-[0.2em] text-brand-secondary">
-              Order Confirmed · #{order.orderId}
-            </p>
-            <h1 className="font-serif text-[30px] sm:text-[42px] font-medium leading-[1.1] text-ink">
-              Thank You, {order.customer.fullName}
-            </h1>
-            <p className="font-sans text-xs sm:text-sm text-ink-secondary max-w-xl mx-auto">
-              Your order is recorded and your official atelier confirmation receipt is printing
-              below.
-            </p>
-          </motion.div>
+  const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const stampLabel = getReceiptStampLabel(order);
+  const dispatchLabel =
+    order.shippingMethodLabel ||
+    (order.deliveryOption === 'express' ? 'Express Priority' : 'Standard Dispatch');
 
-          {/* 21st.dev Animated Thermal Receipt Printer (Confirmation-Only) */}
-          <div className="pt-1">
+  return (
+    <section
+      aria-label="Order Confirmation"
+      className="bg-ivory py-5 sm:py-6 lg:py-2.5 pb-24 lg:pb-3 lg:min-h-[calc(100dvh-112px)] lg:flex lg:items-center overflow-x-clip"
+    >
+      <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8 w-full">
+        <div className="mx-auto max-w-[1140px] grid grid-cols-1 lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] gap-5 lg:gap-7 xl:gap-10 items-start lg:items-center">
+          {/* LEFT COLUMN (55% Desktop): Compact Confirmation Header + Animated Receipt Printer */}
+          <div className="flex flex-col items-center">
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: reducedMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full max-w-[536px] mb-2 flex items-start gap-2.5"
+            >
+              <div className="h-8 w-8 mt-0.5 rounded-full bg-white border border-brand-green/30 flex items-center justify-center text-brand-green shrink-0 shadow-sm">
+                <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="typo-label text-[10px] tracking-[0.18em] text-brand-secondary leading-none">
+                  ORDER CONFIRMED · #{order.orderId}
+                </p>
+                <h1 className="mt-0.5 font-serif text-[22px] sm:text-[26px] xl:text-[28px] font-medium leading-[1.1] text-ink truncate">
+                  Thank You, {order.customer.fullName}
+                </h1>
+                <p className="mt-0.5 font-sans text-[11.5px] text-ink-secondary leading-snug">
+                  Your order is recorded and your official atelier confirmation receipt is printing
+                  below.
+                </p>
+              </div>
+            </motion.div>
+
+            {/* 21st.dev Animated Thermal Receipt Printer (Compact Presentation) */}
             <ReceiptCheckout
+              compact
+              className="w-full"
               items={receiptItems}
               storeName="SMART FASHION STORES"
               receiptHeading="ORDER CONFIRMATION"
@@ -324,24 +338,52 @@ export default function OrderSuccessPage() {
               paymentLabel={formatPaymentMethodLabel(order.paymentMethod)}
               paymentStatusLabel={formatPaymentStatusLabel(order)}
               transactionId={order.transactionId}
-              stampLabel={getReceiptStampLabel(order)}
+              stampLabel={stampLabel}
               successMessage="Your order has been successfully placed."
               supportingMessage="Thank you for choosing Smart Fashion Stores. We can't wait for you to experience your new ensemble."
             />
           </div>
 
-          {/* Primary Download Receipt PDF + Navigation Actions */}
+          {/* RIGHT COLUMN (45% Desktop): Status, PDF Download, Order Actions & Compact Details Cards */}
           <motion.div
-            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+            initial={reducedMotion ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{
-              delay: reducedMotion ? 0 : 0.45,
+              delay: reducedMotion ? 0 : 0.25,
               duration: reducedMotion ? 0 : 0.35,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="bg-white border border-border rounded-[6px] p-5 sm:p-6 space-y-4"
+            className="space-y-3"
           >
-            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
+            {/* Status + Actions Card */}
+            <div className="bg-white border border-border rounded-[6px] p-4 sm:p-5 shadow-[0_6px_24px_rgba(35,63,18,0.05)] space-y-3.5">
+              <div className="flex items-start justify-between gap-3 border-b border-border/80 pb-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-[2px] border border-brand-green/35 bg-ivory font-sans text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-green">
+                      {stampLabel}
+                    </span>
+                    <span className="font-sans text-xs font-semibold text-ink">
+                      #{order.orderId}
+                    </span>
+                  </div>
+                  <p className="mt-1 font-sans text-xs text-ink-secondary truncate">
+                    {itemCount} {itemCount === 1 ? 'piece' : 'pieces'} ·{' '}
+                    {formatPaymentMethodLabel(order.paymentMethod)}
+                  </p>
+                </div>
+
+                <div className="text-right shrink-0">
+                  <p className="font-sans text-[10px] uppercase tracking-[0.12em] text-ink-secondary">
+                    Final Total
+                  </p>
+                  <p className="font-serif text-xl sm:text-2xl font-semibold text-brand-green tabular-nums leading-tight">
+                    {formatPrice(order.total)}
+                  </p>
+                </div>
+              </div>
+
+              {/* Primary CTA: Download Receipt PDF */}
               <Button
                 type="button"
                 variant="primary"
@@ -349,7 +391,7 @@ export default function OrderSuccessPage() {
                 disabled={isDownloadingPdf}
                 aria-busy={isDownloadingPdf}
                 onClick={() => void handleDownloadPdf()}
-                className="w-full sm:w-auto h-12"
+                className="w-full h-11"
               >
                 {isDownloadingPdf ? (
                   <>
@@ -364,57 +406,60 @@ export default function OrderSuccessPage() {
                 )}
               </Button>
 
-              <Button asChild variant="outline" size="lg" className="w-full sm:w-auto h-12">
-                <Link to={`/orders/${order.orderId}`}>
-                  <span>View Order Details</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </Link>
-              </Button>
+              {/* Secondary Actions Row: View Order Details + Continue Shopping side-by-side */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <Button asChild variant="outline" className="h-10 px-3 text-xs sm:text-sm">
+                  <Link to={`/orders/${order.orderId}`}>
+                    <span className="truncate">View Order Details</span>
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  </Link>
+                </Button>
 
-              <Button asChild variant="outline" size="lg" className="w-full sm:w-auto h-12">
-                <Link to={`/track-order?orderId=${order.orderId}`}>Track My Order</Link>
-              </Button>
+                <Button asChild variant="outline" className="h-10 px-3 text-xs sm:text-sm">
+                  <Link to="/shop" className="truncate">
+                    Continue Shopping
+                  </Link>
+                </Button>
+              </div>
 
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="w-full sm:w-auto sm:ml-auto h-12"
+              {/* Supported Track My Order Action */}
+              <Link
+                to={`/track-order?orderId=${order.orderId}`}
+                className="w-full h-9 rounded-[4px] border border-border/80 bg-ivory/60 hover:bg-ivory hover:border-brand-green/50 flex items-center justify-center gap-2 font-sans text-xs font-medium text-brand-green transition-colors"
               >
-                <Link to="/shop">Continue Shopping</Link>
-              </Button>
+                <Truck className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Track My Order</span>
+              </Link>
+
+              {pdfFeedback && (
+                <div
+                  role={pdfFeedback.type === 'error' ? 'alert' : 'status'}
+                  className={
+                    pdfFeedback.type === 'error'
+                      ? 'rounded-[4px] border border-red-200 bg-red-50 px-3 py-2 font-sans text-xs text-red-800 flex items-center gap-2'
+                      : 'rounded-[4px] border border-brand-green/25 bg-ivory px-3 py-2 font-sans text-xs text-brand-green flex items-center gap-2'
+                  }
+                >
+                  {pdfFeedback.type === 'success' ? (
+                    <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span className="truncate">{pdfFeedback.message}</span>
+                </div>
+              )}
             </div>
 
-            {pdfFeedback && (
-              <div
-                role={pdfFeedback.type === 'error' ? 'alert' : 'status'}
-                className={
-                  pdfFeedback.type === 'error'
-                    ? 'rounded-[4px] border border-red-200 bg-red-50 px-3.5 py-2.5 font-sans text-xs text-red-800 flex items-center gap-2'
-                    : 'rounded-[4px] border border-brand-green/25 bg-ivory px-3.5 py-2.5 font-sans text-xs text-brand-green flex items-center gap-2'
-                }
-              >
-                {pdfFeedback.type === 'success' ? (
-                  <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-                ) : (
-                  <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                )}
-                <span>{pdfFeedback.message}</span>
-              </div>
-            )}
-          </motion.div>
-
-          {/* Compact Delivery & Dispatch Summary */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="bg-white border border-border rounded-[4px] p-5 space-y-1.5">
-              <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-green flex items-center gap-1.5">
-                <Truck className="w-3.5 h-3.5" aria-hidden="true" />
+            {/* Compact Delivery Destination Card */}
+            <div className="bg-white border border-border rounded-[6px] p-3.5 sm:p-4 shadow-[0_4px_16px_rgba(35,63,18,0.03)] space-y-1">
+              <p className="font-sans text-[10.5px] font-semibold uppercase tracking-[0.14em] text-brand-green flex items-center gap-1.5">
+                <Truck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Delivery Destination</span>
               </p>
-              <p className="font-sans text-sm font-medium text-ink pt-1">
-                {order.customer.fullName}
+              <p className="font-sans text-sm font-medium text-ink">{order.customer.fullName}</p>
+              <p className="font-sans text-xs text-ink-secondary leading-snug">
+                {formattedAddressLine}
               </p>
-              <p className="font-sans text-xs text-ink-secondary">{formattedAddressLine}</p>
               {order.customer.phone && (
                 <p className="font-sans text-xs text-ink-secondary">
                   Mobile:{' '}
@@ -424,30 +469,43 @@ export default function OrderSuccessPage() {
               )}
             </div>
 
-            <div className="bg-white border border-border rounded-[4px] p-5 space-y-1.5">
-              <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-green flex items-center gap-1.5">
-                <PackageCheck className="w-3.5 h-3.5" aria-hidden="true" />
+            {/* Compact Dispatch & Payment Summary Card */}
+            <div className="bg-white border border-border rounded-[6px] p-3.5 sm:p-4 shadow-[0_4px_16px_rgba(35,63,18,0.03)] space-y-2">
+              <p className="font-sans text-[10.5px] font-semibold uppercase tracking-[0.14em] text-brand-green flex items-center gap-1.5">
+                <PackageCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Dispatch & Payment Summary</span>
               </p>
-              <p className="font-sans text-sm font-medium text-ink pt-1">
-                {order.shippingMethodLabel ||
-                  (order.deliveryOption === 'express' ? 'Express Priority' : 'Standard Dispatch')}
-              </p>
-              <p className="font-sans text-xs text-ink-secondary">
-                {formatPaymentMethodLabel(order.paymentMethod)} · {formatPaymentStatusLabel(order)}
-              </p>
-              {order.estimatedDeliveryLabel && (
-                <p className="font-sans text-xs text-brand-secondary">
-                  {order.estimatedDeliveryLabel}
-                </p>
-              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 font-sans text-xs">
+                <div>
+                  <p className="text-[10px] uppercase tracking-[0.1em] text-ink-secondary">
+                    Delivery Method
+                  </p>
+                  <p className="font-medium text-ink mt-0.5">{dispatchLabel}</p>
+                  <p className="text-ink-secondary">
+                    {order.shipping === 0 ? 'Complimentary' : formatPrice(order.shipping)}
+                    {order.estimatedDeliveryLabel ? ` · ${order.estimatedDeliveryLabel}` : ''}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-[10px] uppercase tracking-[0.1em] text-ink-secondary">
+                    Payment Details
+                  </p>
+                  <p className="font-medium text-ink mt-0.5">
+                    {formatPaymentMethodLabel(order.paymentMethod)}
+                  </p>
+                  <p className="text-ink-secondary">{formatPaymentStatusLabel(order)}</p>
+                </div>
+              </div>
+
               {order.notes && (
-                <p className="font-sans text-xs text-ink-secondary pt-0.5">
-                  Instructions: “{order.notes}”
+                <p className="font-sans text-xs text-ink-secondary pt-1 border-t border-border/60">
+                  Note: “{order.notes}”
                 </p>
               )}
             </div>
-          </div>
+          </motion.div>
         </div>
       </div>
     </section>
