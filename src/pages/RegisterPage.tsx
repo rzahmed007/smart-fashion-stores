@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-<<<<<<< HEAD
 import { UserPlus } from 'lucide-react';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
@@ -9,41 +8,13 @@ import { useCustomerStore } from '@/store/useCustomerStore';
 export default function RegisterPage() {
   const navigate = useNavigate();
   const { register, isLoading, error, clearError } = useCustomerStore();
-=======
-import { motion } from 'framer-motion';
-import { Info } from 'lucide-react';
-import { useCustomerStore } from '@/store/useCustomerStore';
-import { customerService } from '@/services/customerService';
-import { useAuthMuse } from '@/components/auth/FashionMuseController';
-import { AuthInput } from '@/components/auth/AuthInput';
-import { AuthButton } from '@/components/auth/AuthButton';
-import { PasswordStrength } from '@/components/auth/PasswordStrength';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
-
-const FORM_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
-
-export default function RegisterPage() {
-  const navigate = useNavigate();
-  const loginDemoSession = useCustomerStore((s) => s.loginDemoSession);
-  const { setPose, setLookProgress, setOutfit } = useAuthMuse();
-  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
->>>>>>> origin/Juned
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-<<<<<<< HEAD
   const [localError, setLocalError] = useState<string | null>(null);
-=======
-  const [showPassword, setShowPassword] = useState(false);
-  const [passwordFocused, setPasswordFocused] = useState(false);
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
->>>>>>> origin/Juned
 
   useEffect(() => {
     setOutfit('kurti');
@@ -81,7 +52,6 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-<<<<<<< HEAD
     clearError();
     setLocalError(null);
 
@@ -112,61 +82,12 @@ export default function RegisterPage() {
       navigate('/account', { replace: true });
     } catch {
       // error state is handled by useCustomerStore
-=======
-    if (isSubmitting) return;
-
-    setSubmitted(true);
-    const firstFieldError = nameErr ?? emailErr ?? phoneErr ?? pwErr ?? cpwErr;
-    if (firstFieldError) {
-      setError(firstFieldError);
-      return;
-    }
-    if (!acceptedTerms) {
-      setError('Please accept the draft Terms & Conditions and Privacy Policy.');
-      return;
-    }
-
-    setError(null);
-    setIsSubmitting(true);
-
-    try {
-      const res = await customerService.registerDemo({
-        fullName: fullName.trim(),
-        email: email.trim(),
-        phone: cleanPhone,
-      });
-
-      if (!res.success) {
-        setIsSubmitting(false);
-        setError(res.message);
-        return;
-      }
-
-      // Only non-sensitive profile display fields are persisted locally; password is never stored
-      loginDemoSession(
-        {
-          fullName: fullName.trim(),
-          email: email.trim(),
-          phone: cleanPhone,
-        },
-        true
-      );
-
-      setPose('welcoming');
-      window.setTimeout(() => {
-        navigate('/account', { replace: true });
-      }, reducedMotion ? 0 : 280);
-    } catch {
-      setIsSubmitting(false);
-      setError('Unable to create account right now. Please try again.');
->>>>>>> origin/Juned
     }
   };
 
   const displayError = localError || error;
 
   return (
-<<<<<<< HEAD
     <section className="py-10 sm:py-16 bg-ivory min-h-[75vh]">
       <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
         <Breadcrumb items={[{ label: 'Create Account' }]} />
@@ -297,25 +218,6 @@ export default function RegisterPage() {
             </p>
           </div>
         </div>
-=======
-    <motion.div
-      key="auth-register-form"
-      initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: reducedMotion ? 0 : 0.36, ease: FORM_EASE }}
-      className="space-y-4"
-    >
-      <div>
-        <p className="font-sans text-[11px] font-medium uppercase tracking-[0.2em] text-brand-secondary">
-          Client Demo Membership
-        </p>
-        <h1 className="mt-1.5 font-serif text-[30px] sm:text-[36px] font-medium leading-[1.1] text-ink">
-          Become Part of Our Story.
-        </h1>
-        <p className="mt-1.5 font-sans text-sm text-ink-secondary">
-          Create your account and discover a more personal way to experience Indian ethnic fashion.
-        </p>
->>>>>>> origin/Juned
       </div>
 
       <div className="rounded-[4px] border border-brand-green/25 bg-ivory/75 px-3.5 py-2.5 flex items-start gap-2.5">

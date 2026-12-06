@@ -126,16 +126,8 @@ function SummaryBody({
           htmlFor="checkout-coupon"
           className="flex items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-ink"
         >
-<<<<<<< HEAD
           <Tag className="w-3.5 h-3.5 text-brand-green" />
           <span>Promo Code</span>
-=======
-          <Tag className="w-3.5 h-3.5 text-brand-green" aria-hidden="true" />
-          <span>Promo Code</span>
-          <span className="font-normal text-ink-secondary normal-case tracking-normal">
-            (Try SMART10 or FESTIVE500)
-          </span>
->>>>>>> origin/Juned
         </label>
 
         {appliedCoupon ? (
@@ -224,7 +216,6 @@ function SummaryBody({
           </span>
         </div>
       </div>
-<<<<<<< HEAD
 
       <Button
         type="submit"
@@ -239,8 +230,6 @@ function SummaryBody({
       <p className="font-sans text-[11px] text-center text-ink-secondary leading-relaxed">
         Your order is processed securely through WooCommerce.
       </p>
-=======
->>>>>>> origin/Juned
     </div>
   );
 }

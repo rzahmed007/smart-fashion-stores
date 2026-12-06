@@ -24,53 +24,14 @@ export default function OrderSuccessPage() {
   const stateOrder = (location.state as { order?: OrderSummary } | null)?.order;
   const order = stateOrder ?? lastOrder;
 
-<<<<<<< HEAD
   if (!order || order.isDemo) {
-=======
-  const receiptData = useMemo(() => {
-    if (!order) return null;
-
-    const items: ReceiptItem[] = order.items.map((item) => ({
-      id: item.id,
-      name: item.name,
-      description: `${item.selectedColor.name.toUpperCase()} · SIZE ${item.selectedSize}`,
-      quantity: item.quantity,
-      price: toMinorPaise(item.price),
-    }));
-
-    const formattedDate = new Date(order.createdAt).toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-
-    return {
-      items,
-      formattedDate,
-      shippingPaise: toMinorPaise(order.shipping),
-      discountPaise: toMinorPaise(order.discount || 0),
-      couponDiscountPaise: toMinorPaise(order.couponDiscount || 0),
-    };
-  }, [order]);
-
-  if (!order || !receiptData) {
->>>>>>> origin/Juned
     return (
       <section className="py-20 bg-ivory min-h-[70vh]">
         <div className="mx-auto max-w-container px-4 text-center">
           <div className="mx-auto max-w-lg bg-white border border-border rounded-[4px] p-10">
-<<<<<<< HEAD
             <h1 className="font-serif text-3xl font-medium text-ink">No recent order found</h1>
             <p className="mt-2 font-sans text-sm text-ink-secondary">
               Explore our collection and place an order through checkout.
-=======
-            <h1 className="font-serif text-3xl font-medium text-ink">
-              No recent order found
-            </h1>
-            <p className="mt-2 font-sans text-sm text-ink-secondary">
-              Explore our curated Indian ethnic wear silhouettes and complete checkout to view your
-              confirmation receipt.
->>>>>>> origin/Juned
             </p>
             <Button asChild variant="primary" size="lg" className="mt-6">
               <Link to="/shop">Continue Shopping</Link>
@@ -84,7 +45,6 @@ export default function OrderSuccessPage() {
   return (
     <section className="py-8 sm:py-14 bg-ivory min-h-[80vh] pb-24 lg:pb-16 overflow-x-clip">
       <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
-<<<<<<< HEAD
         <div className="mx-auto max-w-3xl bg-white border border-border rounded-[6px] p-6 sm:p-10 space-y-8">
           {/* Confirmation Header */}
           <div className="text-center border-b border-border pb-7">
@@ -202,72 +162,6 @@ export default function OrderSuccessPage() {
               {order.couponDiscount > 0 && (
                 <p className="text-brand-secondary">
                   Promo Savings ({order.couponCode}): -{formatPrice(order.couponDiscount)}
-=======
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-          {/* Left / Primary: Animated Thermal Receipt Printer Experience */}
-          <div className="lg:col-span-5 xl:col-span-5 flex flex-col items-center">
-            <ReceiptCheckout
-              mode="confirmation"
-              storeName="SMART FASHION STORES"
-              receiptHeading="ORDER CONFIRMATION"
-              orderNumber={order.orderId}
-              orderDate={receiptData.formattedDate}
-              customerName={order.customer.fullName}
-              customerContact={order.customer.email}
-              currency="INR"
-              locale="en-IN"
-              items={receiptData.items}
-              discount={receiptData.discountPaise}
-              couponDiscount={receiptData.couponDiscountPaise}
-              couponCode={order.couponCode}
-              shipping={receiptData.shippingPaise}
-              tax={0}
-              paymentLabel={
-                order.paymentMethod === 'cod'
-                  ? 'Cash on Delivery (Demo)'
-                  : 'Online / UPI (Demo)'
-              }
-              stampLabel="ORDER CONFIRMED"
-              successMessage="Recorded in local demo order history."
-            />
-          </div>
-
-          {/* Right: Editorial Confirmation Summary & Next Actions */}
-          <motion.div
-            initial={reducedMotion ? false : { opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{
-              duration: reducedMotion ? 0 : 0.45,
-              delay: reducedMotion ? 0 : 0.2,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            className="lg:col-span-7 xl:col-span-7 bg-white border border-border rounded-[4px] p-6 sm:p-9 space-y-6"
-          >
-            <div className="border-b border-border pb-6">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[2px] bg-ivory border border-brand-green/25 text-brand-green font-sans text-[11px] font-medium uppercase tracking-[0.14em]">
-                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Order Status: {order.status}</span>
-              </div>
-
-              <h1 className="mt-3 font-serif text-[30px] sm:text-[38px] font-medium leading-[1.12] text-ink">
-                Your order has been successfully placed.
-              </h1>
-
-              <p className="mt-2.5 font-sans text-sm sm:text-[15px] leading-relaxed text-ink-secondary">
-                Thank you for choosing Smart Fashion Stores. We can't wait for you to experience
-                your new ensemble.
-              </p>
-            </div>
-
-            {/* Honest Client Demo Notice */}
-            {order.isDemo && (
-              <div className="rounded-[4px] border border-brand-green/25 bg-ivory/70 px-4 py-3 flex items-start gap-2.5">
-                <Info className="w-4 h-4 text-brand-green shrink-0 mt-0.5" aria-hidden="true" />
-                <p className="font-sans text-xs text-ink-secondary leading-relaxed">
-                  <strong className="text-ink">Client Demonstration Order:</strong> Saved locally in
-                  your browser for order preview and tracking. No real payment or courier dispatch
-                  has been charged.
->>>>>>> origin/Juned
                 </p>
               </div>
             )}

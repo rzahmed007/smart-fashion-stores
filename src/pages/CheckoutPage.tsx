@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-<<<<<<< HEAD
 import { Info, Truck } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
 import { useCustomerStore } from '@/store/useCustomerStore';
@@ -14,22 +13,6 @@ import {
   type SupportedPaymentGatewayId,
 } from '@/services/paymentService';
 import type { OrderSummary } from '@/types';
-=======
-import { AnimatePresence, motion } from 'framer-motion';
-import {
-  ArrowRight,
-  Banknote,
-  Info,
-  ShieldCheck,
-  Smartphone,
-  Sparkles,
-  Truck,
-} from 'lucide-react';
-import { useCartStore } from '@/store/useCartStore';
-import { useCustomerStore } from '@/store/useCustomerStore';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
-import type { OrderSummary, SavedAddress } from '@/types';
->>>>>>> origin/Juned
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
 import { CheckoutStepper, type CheckoutStepDef } from '@/components/checkout/CheckoutStepper';
@@ -80,26 +63,13 @@ export default function CheckoutPage() {
     items: cartItems,
     wcCart,
     buyNowItem,
-<<<<<<< HEAD
     applyCoupon,
-=======
-    updateQuantity,
->>>>>>> origin/Juned
     clearCart,
     clearBuyNowItem,
     setLastOrder,
   } = useCartStore();
-<<<<<<< HEAD
   const { isAuthenticated, profile, shippingAddress, fetchAddresses } = useCustomerStore();
   const [submitError, setSubmitError] = useState<string | null>(null);
-=======
-  const {
-    isAuthenticated,
-    profile,
-    addresses,
-    addOrder: addCustomerOrder,
-  } = useCustomerStore();
->>>>>>> origin/Juned
 
   const checkoutItems = isBuyNowMode && buyNowItem ? [buyNowItem] : cartItems;
 
@@ -140,7 +110,6 @@ export default function CheckoutPage() {
   const [billingCity, setBillingCity] = useState('');
   const [billingPincode, setBillingPincode] = useState('');
   const [deliveryOption, setDeliveryOption] = useState<'standard' | 'express'>('standard');
-<<<<<<< HEAD
   const [paymentMethod, setPaymentMethod] = useState<SupportedPaymentGatewayId>('cod');
   const [razorpayEnabled, setRazorpayEnabled] = useState(false);
   const [phonepeEnabled, setPhonepeEnabled] = useState(false);
@@ -255,15 +224,6 @@ export default function CheckoutPage() {
     setPincode((prev) => prev || shippingAddress.postcode || '');
   }, [isAuthenticated, profile, shippingAddress]);
 
-=======
-  const [step2Submitted, setStep2Submitted] = useState(false);
-
-  // Step 3: Payment & Special Instructions
-  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'online-demo'>('cod');
-  const [notes, setNotes] = useState('');
-
-  // Coupon & Submission State
->>>>>>> origin/Juned
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [couponMessage, setCouponMessage] = useState<string | null>(null);
@@ -272,42 +232,19 @@ export default function CheckoutPage() {
   const submittedRef = useRef(false);
   const stepCardRef = useRef<HTMLDivElement>(null);
 
-<<<<<<< HEAD
   const minorUnit = wcCart?.totals?.currency_minor_unit ?? 2;
   const subtotal = wcCart?.totals
     ? parseMinorUnitPrice(wcCart.totals.total_items, minorUnit)
     : checkoutItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-=======
-  useEffect(() => {
-    return () => {
-      submittedRef.current = false;
-    };
-  }, []);
-
-  // Pricing — single authoritative source synced with cartItems/buyNowItem & coupon/shipping
-  const subtotal = checkoutItems.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0
-  );
->>>>>>> origin/Juned
   const mrpTotal = checkoutItems.reduce(
     (sum, item) => sum + (item.originalPrice ?? item.price) * item.quantity,
     0
   );
   const catalogDiscount = Math.max(0, mrpTotal - subtotal);
 
-<<<<<<< HEAD
   const couponDiscount = wcCart?.totals
     ? parseMinorUnitPrice(wcCart.totals.total_discount, minorUnit)
     : 0;
-=======
-  const couponDiscount =
-    appliedCoupon === 'SMART10'
-      ? Math.round(subtotal * 0.1)
-      : appliedCoupon === 'FESTIVE500' && subtotal >= 4000
-      ? 500
-      : 0;
->>>>>>> origin/Juned
 
   const shippingFee = wcCart?.totals
     ? parseMinorUnitPrice(wcCart.totals.total_shipping, minorUnit)
@@ -333,7 +270,6 @@ export default function CheckoutPage() {
       setCouponMessage('Please enter a coupon code.');
       return;
     }
-<<<<<<< HEAD
     try {
       await applyCoupon(code);
       setAppliedCoupon(code.toUpperCase());
@@ -341,23 +277,6 @@ export default function CheckoutPage() {
     } catch (err) {
       setCouponMessage(err instanceof Error ? err.message : 'Invalid or expired coupon.');
     }
-=======
-    if (code === 'SMART10') {
-      setAppliedCoupon('SMART10');
-      setCouponMessage('Promo SMART10 applied — 10% catalogue privilege.');
-      return;
-    }
-    if (code === 'FESTIVE500') {
-      if (subtotal < 4000) {
-        setCouponMessage('FESTIVE500 requires a subtotal of ₹4,000 or more.');
-        return;
-      }
-      setAppliedCoupon('FESTIVE500');
-      setCouponMessage('Promo FESTIVE500 applied — ₹500 privilege deducted.');
-      return;
-    }
-    setCouponMessage('Invalid promo code. Supported demo codes: SMART10 or FESTIVE500.');
->>>>>>> origin/Juned
   };
 
   // Validation per section
@@ -450,7 +369,6 @@ export default function CheckoutPage() {
     e.preventDefault();
     if (submittedRef.current || isSubmitting || checkoutItems.length === 0) return;
 
-<<<<<<< HEAD
     const validationErrors = validate();
     setErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0) return;
@@ -678,93 +596,6 @@ export default function CheckoutPage() {
         err instanceof Error ? err.message : 'Unable to place order. Please try again.'
       );
     }
-=======
-    // If user hits Enter on an earlier step, advance step safely rather than submitting prematurely
-    if (currentStep === 0) {
-      handleNextFromContact();
-      return;
-    }
-    if (currentStep === 1) {
-      handleNextFromDelivery();
-      return;
-    }
-    if (currentStep === 2) {
-      handleNextFromPayment();
-      return;
-    }
-
-    // Defensive full validation before final order creation
-    setStep1Submitted(true);
-    setStep2Submitted(true);
-    if (hasErrors(contactErrors)) {
-      goToStep(0);
-      return;
-    }
-    if (hasErrors(shippingErrors)) {
-      goToStep(1);
-      return;
-    }
-
-    submittedRef.current = true;
-    setSubmissionError(null);
-    setIsSubmitting(true);
-
-    window.setTimeout(() => {
-      try {
-        const orderId = `SFS-${Math.floor(100000 + Math.random() * 900000)}`;
-        const order: OrderSummary = {
-          orderId,
-          createdAt: new Date().toISOString(),
-          items: checkoutItems,
-          subtotal,
-          discount: catalogDiscount,
-          couponDiscount,
-          couponCode: appliedCoupon ?? undefined,
-          shipping: shippingFee,
-          total,
-          paymentMethod,
-          deliveryOption,
-          customer: {
-            fullName: fullName.trim(),
-            email: email.trim(),
-            phone: `${countryCode} ${cleanPhoneDigits}`,
-          },
-          shippingAddress: {
-            line1: line1.trim(),
-            line2: line2.trim() || undefined,
-            city: city.trim(),
-            state: stateName.trim(),
-            pincode: pincode.replace(/\D/g, ''),
-          },
-          notes: notes.trim() || undefined,
-          mode: isBuyNowMode && buyNowItem ? 'buy-now' : 'cart',
-          status: 'Confirmed',
-          estimatedDeliveryLabel:
-            deliveryOption === 'express'
-              ? 'Simulated Estimate: 1–2 Business Days'
-              : 'Simulated Estimate: 3–5 Business Days',
-          isDemo: true,
-        };
-
-        setLastOrder(order);
-        addCustomerOrder(order);
-
-        if (isBuyNowMode && buyNowItem) {
-          clearBuyNowItem();
-        } else {
-          clearCart();
-        }
-
-        navigate('/order-success', { state: { order }, replace: true });
-      } catch {
-        submittedRef.current = false;
-        setIsSubmitting(false);
-        setSubmissionError(
-          'Unable to complete your order right now. Please verify your details and try again.'
-        );
-      }
-    }, 450);
->>>>>>> origin/Juned
   };
 
   if (checkoutItems.length === 0) {
@@ -1179,7 +1010,6 @@ export default function CheckoutPage() {
                     </div>
                   </div>
 
-<<<<<<< HEAD
             {/* Delivery Options */}
             <div className="bg-white border border-border rounded-[4px] p-5 sm:p-6 space-y-4">
               <h2 className="font-serif text-2xl font-medium text-ink">3. Delivery Option</h2>
@@ -1202,45 +1032,6 @@ export default function CheckoutPage() {
                     <span className="font-sans text-xs font-semibold text-brand-green">
                       {subtotal >= FREE_SHIPPING_THRESHOLD ? 'Complimentary' : formatPrice(150)}
                     </span>
-=======
-                  {/* Section 03 — Delivery Options */}
-                  <div className="bg-white border border-border rounded-[4px] p-5 sm:p-7 space-y-4">
-                    <div className="border-b border-border pb-4">
-                      <h2 className="font-serif text-2xl sm:text-[28px] font-medium text-ink">
-                        03. Delivery Options
-                      </h2>
-                      <p className="mt-1 font-sans text-xs sm:text-sm text-ink-secondary">
-                        Choose how you'd like your order delivered.
-                      </p>
-                    </div>
-
-                    <div role="radiogroup" aria-label="Delivery options" className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <CheckoutRadioCard
-                        name="deliveryOption"
-                        selected={deliveryOption === 'standard'}
-                        onSelect={() => setDeliveryOption('standard')}
-                        title="Standard Dispatch"
-                        priceLabel={
-                          subtotal >= FREE_SHIPPING_THRESHOLD
-                            ? 'Complimentary'
-                            : formatPrice(150)
-                        }
-                        priceHighlight={subtotal >= FREE_SHIPPING_THRESHOLD}
-                        icon={<Truck className="w-4 h-4" aria-hidden="true" />}
-                        description="Pan-India courier coordination. Estimated timeline: 3–5 business days (simulated)."
-                      />
-
-                      <CheckoutRadioCard
-                        name="deliveryOption"
-                        selected={deliveryOption === 'express'}
-                        onSelect={() => setDeliveryOption('express')}
-                        title="Express Priority"
-                        priceLabel={formatPrice(299)}
-                        icon={<Sparkles className="w-4 h-4" aria-hidden="true" />}
-                        description="Priority atelier packing & dispatch handling. Estimated timeline: 1–2 business days (simulated)."
-                      />
-                    </div>
->>>>>>> origin/Juned
                   </div>
 
                   <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
@@ -1266,7 +1057,6 @@ export default function CheckoutPage() {
                 </motion.div>
               )}
 
-<<<<<<< HEAD
             {/* Payment Option & Order Notes */}
             <div className="bg-white border border-border rounded-[4px] p-5 sm:p-6 space-y-4">
               <h2 className="font-serif text-2xl font-medium text-ink">4. Payment Method</h2>
@@ -1343,160 +1133,6 @@ export default function CheckoutPage() {
                 setAppliedCoupon(null);
                 setCouponInput('');
                 setCouponMessage(null);
-=======
-              {currentStep === 2 && (
-                <motion.div
-                  key="step-payment"
-                  initial={
-                    reducedMotion
-                      ? false
-                      : { opacity: 0, x: stepDirection * 18 }
-                  }
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={
-                    reducedMotion
-                      ? undefined
-                      : { opacity: 0, x: stepDirection * -18 }
-                  }
-                  transition={{ duration: reducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-                  className="bg-white border border-border rounded-[4px] p-5 sm:p-7 space-y-6"
-                >
-                  <div className="border-b border-border pb-4">
-                    <h2 className="font-serif text-2xl sm:text-[28px] font-medium text-ink">
-                      04. Payment Method
-                    </h2>
-                    <p className="mt-1 font-sans text-xs sm:text-sm text-ink-secondary">
-                      Choose your preferred payment method.
-                    </p>
-                  </div>
-
-                  <div role="radiogroup" aria-label="Payment method" className="space-y-3.5">
-                    <CheckoutRadioCard
-                      name="paymentMethod"
-                      selected={paymentMethod === 'cod'}
-                      onSelect={() => setPaymentMethod('cod')}
-                      title="Cash on Delivery"
-                      badgeText="Demo Simulation"
-                      icon={<Banknote className="w-4 h-4" aria-hidden="true" />}
-                      description="Settle upon doorstep delivery. Continues directly through the local demonstration order flow."
-                    />
-
-                    <CheckoutRadioCard
-                      name="paymentMethod"
-                      selected={paymentMethod === 'online-demo'}
-                      onSelect={() => setPaymentMethod('online-demo')}
-                      title="UPI & Online Payment"
-                      badgeText="Simulated Demo"
-                      icon={<Smartphone className="w-4 h-4" aria-hidden="true" />}
-                      description="Simulates an instant digital payment confirmation without requesting card or UPI credentials."
-                    />
-                  </div>
-
-                  {/* Special Instructions */}
-                  <div className="pt-4 border-t border-border space-y-2">
-                    <label
-                      htmlFor="chk-notes"
-                      className="block font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink"
-                    >
-                      Special Instructions{' '}
-                      <span className="font-normal text-ink-secondary normal-case tracking-normal">
-                        (Optional)
-                      </span>
-                    </label>
-                    <textarea
-                      id="chk-notes"
-                      rows={3}
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Any delivery preferences or special instructions?"
-                      className="w-full p-3.5 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm text-ink placeholder:text-ink-secondary focus:outline-none focus:border-brand-green transition-colors"
-                    />
-                  </div>
-
-                  <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="lg"
-                      onClick={() => goToStep(1)}
-                    >
-                      Back to Delivery
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="lg"
-                      onClick={handleNextFromPayment}
-                      className="w-full sm:w-auto min-w-[210px]"
-                    >
-                      <span>Review Order</span>
-                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                    </Button>
-                  </div>
-                </motion.div>
-              )}
-
-              {currentStep === 3 && (
-                <motion.div
-                  key="step-review"
-                  initial={
-                    reducedMotion
-                      ? false
-                      : { opacity: 0, x: stepDirection * 18 }
-                  }
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={
-                    reducedMotion
-                      ? undefined
-                      : { opacity: 0, x: stepDirection * -18 }
-                  }
-                  transition={{ duration: reducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  <CheckoutReviewStep
-                    contact={{
-                      fullName: fullName.trim(),
-                      email: email.trim(),
-                      countryCode,
-                      phone: cleanPhoneDigits,
-                    }}
-                    shipping={{
-                      line1: line1.trim(),
-                      line2: line2.trim() || undefined,
-                      city: city.trim(),
-                      state: stateName.trim(),
-                      pincode: pincode.replace(/\D/g, ''),
-                      country: country.trim(),
-                      sameAsShipping,
-                      billingLine1: billingLine1.trim() || undefined,
-                      billingCity: billingCity.trim() || undefined,
-                      billingPincode: billingPincode.replace(/\D/g, '') || undefined,
-                    }}
-                    deliveryOption={deliveryOption}
-                    shippingFee={shippingFee}
-                    paymentMethod={paymentMethod}
-                    notes={notes.trim() || undefined}
-                    items={checkoutItems}
-                    total={total}
-                    isSubmitting={isSubmitting}
-                    submissionError={submissionError}
-                    onEditStep={goToStep}
-                    onBack={() => goToStep(2)}
-                  />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* Desktop Right Sticky Order Summary Column */}
-          <div className="hidden lg:block lg:col-span-5 xl:col-span-4">
-            <motion.div
-              initial={reducedMotion ? false : { opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: reducedMotion ? 0 : 0.45,
-                delay: reducedMotion ? 0 : 0.1,
-                ease: [0.22, 1, 0.36, 1],
->>>>>>> origin/Juned
               }}
             >
               <CheckoutOrderSummary

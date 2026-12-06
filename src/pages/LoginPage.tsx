@@ -1,28 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-<<<<<<< HEAD
 import { Lock } from 'lucide-react';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
 import { useCustomerStore } from '@/store/useCustomerStore';
-=======
-import { motion } from 'framer-motion';
-import { Info, Sparkles } from 'lucide-react';
-import { useCustomerStore } from '@/store/useCustomerStore';
-import { customerService } from '@/services/customerService';
-import { useAuthMuse } from '@/components/auth/FashionMuseController';
-import { AuthInput } from '@/components/auth/AuthInput';
-import { AuthButton } from '@/components/auth/AuthButton';
-import { Button } from '@/components/ui/Button';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
-
-const FORM_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
->>>>>>> origin/Juned
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-<<<<<<< HEAD
   const { login, isLoading, error, clearError } = useCustomerStore();
 
   const [identifier, setIdentifier] = useState('');
@@ -35,22 +20,6 @@ export default function LoginPage() {
     typeof (location.state as { from?: string }).from === 'string'
       ? (location.state as { from: string }).from
       : '/account';
-=======
-  const loginDemoSession = useCustomerStore((s) => s.loginDemoSession);
-  const { setPose, setLookProgress, setOutfit } = useAuthMuse();
-  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-
-  const redirectTo = (location.state as { from?: string } | null)?.from || '/account';
-
-  const [identifier, setIdentifier] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [passwordFocused, setPasswordFocused] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
-  const [submitted, setSubmitted] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
->>>>>>> origin/Juned
 
   useEffect(() => {
     setOutfit('anarkali');
@@ -88,7 +57,6 @@ export default function LoginPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-<<<<<<< HEAD
     clearError();
     setLocalError(null);
 
@@ -206,73 +174,6 @@ export default function LoginPage() {
             </p>
           </div>
         </div>
-=======
-    if (isSubmitting) return;
-
-    setSubmitted(true);
-    if (idError || pwError) {
-      setError(idError ?? pwError ?? 'Please verify your credentials.');
-      return;
-    }
-
-    setError(null);
-    setIsSubmitting(true);
-
-    try {
-      const res = await customerService.loginDemo(identifier);
-      if (!res.success) {
-        setIsSubmitting(false);
-        setError(res.message);
-        return;
-      }
-
-      const isEmail = identifier.includes('@');
-      loginDemoSession(
-        isEmail
-          ? { email: trimmedId }
-          : { phone: trimmedId.replace(/\D/g, '').slice(0, 10) || '9820000001' },
-        rememberMe
-      );
-
-      setPose('welcoming');
-      window.setTimeout(() => {
-        navigate(redirectTo, { replace: true });
-      }, reducedMotion ? 0 : 280);
-    } catch {
-      setIsSubmitting(false);
-      setError('Unable to complete sign-in. Please try again.');
-    }
-  };
-
-  const handleInstantDemoLogin = () => {
-    if (isSubmitting) return;
-    setIsSubmitting(true);
-    loginDemoSession(undefined, true);
-    setPose('welcoming');
-    window.setTimeout(() => {
-      navigate(redirectTo, { replace: true });
-    }, reducedMotion ? 0 : 260);
-  };
-
-  return (
-    <motion.div
-      key="auth-login-form"
-      initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: reducedMotion ? 0 : 0.36, ease: FORM_EASE }}
-      className="space-y-5"
-    >
-      <div>
-        <p className="font-sans text-[11px] font-medium uppercase tracking-[0.2em] text-brand-secondary">
-          Client Demo Portal
-        </p>
-        <h1 className="mt-1.5 font-serif text-[32px] sm:text-[38px] font-medium leading-[1.1] text-ink">
-          Welcome Back.
-        </h1>
-        <p className="mt-1.5 font-sans text-sm text-ink-secondary">
-          Your next favourite ensemble is just a step away.
-        </p>
->>>>>>> origin/Juned
       </div>
 
       <div className="rounded-[4px] border border-brand-green/25 bg-ivory/75 px-3.5 py-2.5 flex items-start gap-2.5">

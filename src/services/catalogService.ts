@@ -66,7 +66,8 @@ export const catalogService = {
       'sfs-008', // Meera Sage Embroidered Chanderi Kurti
     ];
 
-    const byId = new Map(PRODUCTS.map((p) => [p.id, p]));
+    const products = useCatalogStore.getState().products;
+    const byId = new Map(products.map((p) => [p.id, p]));
     const selected: Product[] = [];
     const seenImages = new Set<string>();
 
@@ -79,7 +80,7 @@ export const catalogService = {
     }
 
     // Fill dynamically from remaining catalog items if preferred items are unavailable (e.g., WooCommerce feed)
-    for (const product of PRODUCTS) {
+    for (const product of products) {
       if (selected.length >= limit) break;
       const primaryImg = product.images[0];
       if (primaryImg && !seenImages.has(primaryImg) && !selected.some((s) => s.id === product.id)) {
@@ -147,35 +148,8 @@ export const catalogService = {
     let hasRatings = false;
     let hasBestSellers = false;
 
-<<<<<<< HEAD
     for (const p of products) {
       for (const c of p.colors) {
-=======
-    for (const p of PRODUCTS) {
-      if (typeof p.price === 'number') {
-        if (p.price < minPrice) minPrice = p.price;
-        if (p.price > maxPrice) maxPrice = p.price;
-      }
-      if (p.rating > 0) hasRatings = true;
-      if (p.isBestSeller) hasBestSellers = true;
-      if (isProductInStock(p)) inStockCount += 1;
-      else outOfStockCount += 1;
-
-      if (p.categorySlug) {
-        categoryCountMap.set(p.categorySlug, (categoryCountMap.get(p.categorySlug) ?? 0) + 1);
-      }
-      if (p.fabric?.trim()) {
-        // Group cleanly by primary fabric keyword if available, else full label
-        const matchedFamily = FABRIC_FAMILIES.find((fam) =>
-          p.fabric.toLowerCase().includes(fam.toLowerCase())
-        );
-        fabricSet.add(matchedFamily ?? p.fabric.trim());
-      }
-      for (const occ of p.occasion ?? []) {
-        occasionSet.add(occ);
-      }
-      for (const c of p.colors ?? []) {
->>>>>>> origin/Juned
         if (!colorMap.has(c.name)) colorMap.set(c.name, c.hex);
       }
       for (const s of p.sizes ?? []) {
@@ -183,21 +157,9 @@ export const catalogService = {
       }
     }
 
-<<<<<<< HEAD
     const orderedSizes: ProductSize[] = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'Free Size'];
     return {
       categories,
-=======
-    const orderedSizes: ProductSize[] = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size'];
-    const safeMin = Number.isFinite(minPrice) ? Math.floor(minPrice / 100) * 100 : 0;
-    const safeMax = maxPrice > 0 ? Math.ceil(maxPrice / 100) * 100 : 15000;
-
-    return {
-      categories: CATEGORIES.map((c) => ({
-        ...c,
-        actualCount: categoryCountMap.get(c.slug) ?? 0,
-      })),
->>>>>>> origin/Juned
       collections: COLLECTIONS,
       colors: Array.from(colorMap.entries()).map(([name, hex]) => ({ name, hex })),
       sizes: orderedSizes.filter((s) => sizeSet.has(s)),

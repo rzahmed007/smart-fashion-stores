@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import { useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Search, SlidersHorizontal, X } from 'lucide-react';
@@ -7,10 +6,6 @@ import { catalogService, type SortOption } from '@/services/catalogService';
 import { Breadcrumb, type BreadcrumbItem } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
 import { ProductGrid } from '@/components/product/ProductGrid';
-=======
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
->>>>>>> origin/Juned
 import {
   catalogService,
   type AvailabilityFilter,
@@ -92,80 +87,10 @@ function parseNumberParam(raw: string | null): number | undefined {
 export default function ShopPage({ mode }: ShopPageProps) {
   const { slug } = useParams<{ slug: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-<<<<<<< HEAD
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const storeProducts = useCatalogStore((s) => s.products);
   const isLoading = useCatalogStore((s) => s.isLoading) && storeProducts.length === 0;
   const loadError = useCatalogStore((s) => s.error);
-=======
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [gridCols, setGridCols] = useState<GridColumnsOption>(4);
-  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const loadMoreTimerRef = useRef<number | null>(null);
-
-  const facets = useMemo(() => catalogService.getFilterFacets(), []);
-
-  const currentCategory = useMemo(
-    () => (mode === 'category' && slug ? CATEGORIES.find((c) => c.slug === slug) : undefined),
-    [mode, slug]
-  );
-
-  const currentCollection = useMemo(
-    () => (mode === 'collection' && slug ? COLLECTIONS.find((c) => c.slug === slug) : undefined),
-    [mode, slug]
-  );
-
-  const searchQuery = searchParams.get('q') ?? '';
-  const rawSort = (searchParams.get('sort') as SortOption | null) ?? null;
-  const sort: SortOption =
-    rawSort && VALID_SORT_VALUES.has(rawSort)
-      ? rawSort
-      : mode === 'new-arrivals'
-      ? 'newest'
-      : 'featured';
-
-  const availabilityParam = searchParams.get('availability');
-  const availability: AvailabilityFilter =
-    availabilityParam === 'in-stock' || availabilityParam === 'out-of-stock'
-      ? availabilityParam
-      : 'all';
-
-  const filters: ActiveFiltersState = useMemo(
-    () => ({
-      categories: parseListParam<CategorySlug>(searchParams.get('category')),
-      collections: parseListParam<string>(searchParams.get('collection')),
-      minPrice: parseNumberParam(searchParams.get('minPrice')),
-      maxPrice: parseNumberParam(searchParams.get('maxPrice')),
-      sizes: parseListParam<ProductSize>(searchParams.get('size')),
-      colors: parseListParam<string>(searchParams.get('color')),
-      fabrics: parseListParam<string>(searchParams.get('fabric')),
-      occasions: parseListParam<OccasionType>(searchParams.get('occasion')),
-      availability,
-    }),
-    [searchParams, availability]
-  );
-
-  // Reset pagination when filters, route, or search changes
-  const filterSignature = `${mode}:${slug ?? ''}:${searchParams.toString()}`;
-  useEffect(() => {
-    setVisibleLimit(PAGE_SIZE);
-    setIsLoadingMore(false);
-    if (loadMoreTimerRef.current) {
-      window.clearTimeout(loadMoreTimerRef.current);
-      loadMoreTimerRef.current = null;
-    }
-  }, [filterSignature]);
-
-  useEffect(() => {
-    return () => {
-      if (loadMoreTimerRef.current) {
-        window.clearTimeout(loadMoreTimerRef.current);
-      }
-    };
-  }, []);
->>>>>>> origin/Juned
 
   const updateParams = (updater: (next: URLSearchParams) => void) => {
     const next = new URLSearchParams(searchParams);
