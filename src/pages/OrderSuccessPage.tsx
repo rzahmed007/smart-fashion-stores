@@ -117,7 +117,7 @@ export default function OrderSuccessPage() {
           };
           setVerifiedOrder(mappedOrder);
           setLastOrder(mappedOrder);
-          clearCart();
+          await clearCart();
           clearBuyNowItem();
         } else {
           setGatewayError(

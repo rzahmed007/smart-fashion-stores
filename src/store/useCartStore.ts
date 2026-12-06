@@ -44,7 +44,7 @@ interface CartState {
     billing: Partial<WCStoreAddress>,
     shipping?: Partial<WCStoreAddress>
   ) => Promise<void>;
-  clearCart: () => void;
+  clearCart: () => Promise<void>;
   setLastOrder: (order: OrderSummary) => void;
   addRecentlyViewed: (productId: string) => void;
 }
@@ -329,27 +329,25 @@ export const useCartStore = create<CartState>()(
         });
       },
 
-      clearCart: () => {
+      clearCart: async () => {
         const currentWcItems = get().wcCart?.items ?? [];
         set({ items: [], wcCart: null, cartError: null });
-        void (async () => {
-          try {
-            let serverKeys = currentWcItems.map((item) => item.key).filter(Boolean);
-            if (serverKeys.length === 0) {
-              const serverCart = await woocommerceApi.getCart();
-              serverKeys = (serverCart.items ?? []).map((item) => item.key).filter(Boolean);
-            }
-            if (serverKeys.length > 0) {
-              await Promise.allSettled(
-                serverKeys.map((key) => woocommerceApi.removeCartItem(key))
-              );
-            }
-          } catch {
-            // Preserve cleared local state even if server sync fails
-          } finally {
-            woocommerceApi.clearCartSession();
+        try {
+          let serverKeys = currentWcItems.map((item) => item.key).filter(Boolean);
+          if (serverKeys.length === 0) {
+            const serverCart = await woocommerceApi.getCart();
+            serverKeys = (serverCart.items ?? []).map((item) => item.key).filter(Boolean);
           }
-        })();
+          if (serverKeys.length > 0) {
+            await Promise.allSettled(
+              serverKeys.map((key) => woocommerceApi.removeCartItem(key))
+            );
+          }
+        } catch {
+          // Preserve cleared local state even if server sync fails
+        } finally {
+          woocommerceApi.clearCartSession();
+        }
       },
 
       setLastOrder: (order) => set({ lastOrder: order }),
