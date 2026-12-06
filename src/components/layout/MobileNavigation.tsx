@@ -19,8 +19,8 @@ export function MobileNavigation() {
           end
           className={({ isActive }) =>
             cn(
-              'flex flex-col items-center justify-center gap-1 font-sans text-[10px] tracking-[0.06em] uppercase transition-colors',
-              isActive ? 'text-brand-green font-semibold' : 'text-ink-secondary'
+              'flex flex-col items-center justify-center gap-1 font-label text-[10px] tracking-[0.06em] uppercase transition-colors',
+              isActive ? 'text-brand-green' : 'text-ink-secondary'
             )
           }
         >
@@ -32,8 +32,8 @@ export function MobileNavigation() {
           to="/shop"
           className={({ isActive }) =>
             cn(
-              'flex flex-col items-center justify-center gap-1 font-sans text-[10px] tracking-[0.06em] uppercase transition-colors',
-              isActive ? 'text-brand-green font-semibold' : 'text-ink-secondary'
+              'flex flex-col items-center justify-center gap-1 font-label text-[10px] tracking-[0.06em] uppercase transition-colors',
+              isActive ? 'text-brand-green' : 'text-ink-secondary'
             )
           }
         >
@@ -44,7 +44,7 @@ export function MobileNavigation() {
         <button
           type="button"
           onClick={openSearch}
-          className="flex flex-col items-center justify-center gap-1 font-sans text-[10px] tracking-[0.06em] uppercase text-ink-secondary hover:text-brand-green"
+          className="flex flex-col items-center justify-center gap-1 font-label text-[10px] tracking-[0.06em] uppercase text-ink-secondary hover:text-brand-green"
         >
           <Search className="w-[18px] h-[18px]" strokeWidth={1.75} />
           <span>Search</span>
@@ -54,15 +54,15 @@ export function MobileNavigation() {
           to="/wishlist"
           className={({ isActive }) =>
             cn(
-              'relative flex flex-col items-center justify-center gap-1 font-sans text-[10px] tracking-[0.06em] uppercase transition-colors',
-              isActive ? 'text-brand-green font-semibold' : 'text-ink-secondary'
+              'relative flex flex-col items-center justify-center gap-1 font-label text-[10px] tracking-[0.06em] uppercase transition-colors',
+              isActive ? 'text-brand-green' : 'text-ink-secondary'
             )
           }
         >
           <div className="relative">
             <Heart className="w-[18px] h-[18px]" strokeWidth={1.75} />
             {wishlistCount > 0 && (
-              <span className="absolute -top-1.5 -right-2 min-w-[14px] h-3.5 px-1 rounded-full bg-brand-secondary text-white text-[9px] flex items-center justify-center">
+              <span className="absolute -top-1.5 -right-2 min-w-[14px] h-3.5 px-1 rounded-full bg-brand-secondary text-white font-sans text-[9px] flex items-center justify-center">
                 {wishlistCount}
               </span>
             )}
@@ -74,8 +74,8 @@ export function MobileNavigation() {
           to="/account"
           className={({ isActive }) =>
             cn(
-              'flex flex-col items-center justify-center gap-1 font-sans text-[10px] tracking-[0.06em] uppercase transition-colors',
-              isActive ? 'text-brand-green font-semibold' : 'text-ink-secondary'
+              'flex flex-col items-center justify-center gap-1 font-label text-[10px] tracking-[0.06em] uppercase transition-colors',
+              isActive ? 'text-brand-green' : 'text-ink-secondary'
             )
           }
         >

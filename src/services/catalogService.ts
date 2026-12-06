@@ -10,6 +10,8 @@ export type SortOption =
   | 'price-desc'
   | 'rating';
 
+export type AvailabilityFilter = 'all' | 'in-stock' | 'out-of-stock';
+
 export interface ProductFilterCriteria {
   query?: string;
   categories?: CategorySlug[];
@@ -21,8 +23,14 @@ export interface ProductFilterCriteria {
   fabrics?: string[];
   occasions?: OccasionType[];
   inStockOnly?: boolean;
+  availability?: AvailabilityFilter;
   newArrivalsOnly?: boolean;
   sort?: SortOption;
+}
+
+function isProductInStock(product: Product): boolean {
+  if (!product.sizes || product.sizes.length === 0) return true;
+  return product.sizes.some((s) => s.inStock && s.stockCount > 0);
 }
 
 const FABRIC_FAMILIES = ['Chanderi', 'Cotton', 'Silk', 'Linen', 'Banarasi', 'Velvet'] as const;
@@ -40,6 +48,48 @@ export const catalogService = {
   getBestSellers(limit = 4): Product[] {
     const products = useCatalogStore.getState().products;
     return products.filter((p) => p.isBestSeller).slice(0, limit);
+  },
+
+  /**
+   * Returns a curated selection of products for the interactive hero clothing rail,
+   * prioritizing distinct primary garment imagery across categories.
+   * Designed to be backed by dynamic WooCommerce API queries in production.
+   */
+  getHeroRailProducts(limit = 7): Product[] {
+    const preferredOrder = [
+      'sfs-002', // Aaranya Ivory Botanical Kurti Set
+      'sfs-003', // Veda Moss Mandarin Collar Kurta Set
+      'sfs-004', // Noor Emerald Banarasi Zari Sharara Set
+      'sfs-001', // Maharani Emerald Chanderi Anarkali Set (initial center showcase)
+      'sfs-005', // Kaveri Olive Pintuck Linen Set
+      'sfs-007', // Ira Olive Velvet & Tissue Ensemble
+      'sfs-008', // Meera Sage Embroidered Chanderi Kurti
+    ];
+
+    const products = useCatalogStore.getState().products;
+    const byId = new Map(products.map((p) => [p.id, p]));
+    const selected: Product[] = [];
+    const seenImages = new Set<string>();
+
+    for (const id of preferredOrder) {
+      const product = byId.get(id);
+      if (product && product.images[0] && !seenImages.has(product.images[0])) {
+        selected.push(product);
+        seenImages.add(product.images[0]);
+      }
+    }
+
+    // Fill dynamically from remaining catalog items if preferred items are unavailable (e.g., WooCommerce feed)
+    for (const product of products) {
+      if (selected.length >= limit) break;
+      const primaryImg = product.images[0];
+      if (primaryImg && !seenImages.has(primaryImg) && !selected.some((s) => s.id === product.id)) {
+        selected.push(product);
+        seenImages.add(primaryImg);
+      }
+    }
+
+    return selected.slice(0, limit);
   },
 
   getProductsByCategory(slug: CategorySlug): Product[] {
@@ -88,12 +138,21 @@ export const catalogService = {
     const categories = useCatalogStore.getState().categories;
     const colorMap = new Map<string, string>();
     const sizeSet = new Set<ProductSize>();
+    const fabricSet = new Set<string>();
+    const occasionSet = new Set<OccasionType>();
+    const categoryCountMap = new Map<string, number>();
+    let minPrice = Infinity;
+    let maxPrice = 0;
+    let inStockCount = 0;
+    let outOfStockCount = 0;
+    let hasRatings = false;
+    let hasBestSellers = false;
 
     for (const p of products) {
       for (const c of p.colors) {
         if (!colorMap.has(c.name)) colorMap.set(c.name, c.hex);
       }
-      for (const s of p.sizes) {
+      for (const s of p.sizes ?? []) {
         sizeSet.add(s.size);
       }
     }
@@ -104,8 +163,16 @@ export const catalogService = {
       collections: COLLECTIONS,
       colors: Array.from(colorMap.entries()).map(([name, hex]) => ({ name, hex })),
       sizes: orderedSizes.filter((s) => sizeSet.has(s)),
-      fabrics: [...FABRIC_FAMILIES],
-      occasions: ['Daily Wear', 'Festive Wear', 'Party Wear', 'Wedding Wear'] as OccasionType[],
+      fabrics: Array.from(fabricSet),
+      occasions: Array.from(occasionSet),
+      priceBounds: { min: safeMin, max: Math.max(safeMin + 500, safeMax) },
+      availability: {
+        inStockCount,
+        outOfStockCount,
+        hasOutOfStock: outOfStockCount > 0,
+      },
+      hasRatings,
+      hasBestSellers,
     };
   },
 
@@ -171,8 +238,10 @@ export const catalogService = {
       );
     }
 
-    if (criteria.inStockOnly) {
-      result = result.filter((p) => p.sizes.some((s) => s.inStock && s.stockCount > 0));
+    if (criteria.availability === 'in-stock' || criteria.inStockOnly) {
+      result = result.filter((p) => isProductInStock(p));
+    } else if (criteria.availability === 'out-of-stock') {
+      result = result.filter((p) => !isProductInStock(p));
     }
 
     switch (criteria.sort) {

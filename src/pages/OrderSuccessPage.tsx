@@ -1,13 +1,26 @@
+import { useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { CheckCircle2, PackageCheck, Truck } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { ArrowRight, CheckCircle2, Info, PackageCheck, Truck } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { OrderSummary } from '@/types';
 import { Button } from '@/components/ui/Button';
+import { ReceiptCheckout, type ReceiptItem } from '@/components/ui/receipt-checkout';
 import { formatPrice } from '@/utils/format';
+
+/**
+ * Converts integer/decimal INR rupee amounts cleanly into integer paise (₹1 = 100 paise)
+ * so the ReceiptCheckout minor-unit convention never causes rounding errors or /100 display bugs.
+ */
+function toMinorPaise(rupees: number): number {
+  return Math.max(0, Math.round(rupees * 100));
+}
 
 export default function OrderSuccessPage() {
   const location = useLocation();
   const lastOrder = useCartStore((s) => s.lastOrder);
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const stateOrder = (location.state as { order?: OrderSummary } | null)?.order;
   const order = stateOrder ?? lastOrder;
 
@@ -30,7 +43,7 @@ export default function OrderSuccessPage() {
   }
 
   return (
-    <section className="py-10 sm:py-16 bg-ivory min-h-[75vh]">
+    <section className="py-8 sm:py-14 bg-ivory min-h-[80vh] pb-24 lg:pb-16 overflow-x-clip">
       <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl bg-white border border-border rounded-[6px] p-6 sm:p-10 space-y-8">
           {/* Confirmation Header */}
@@ -150,18 +163,96 @@ export default function OrderSuccessPage() {
                 <p className="text-brand-secondary">
                   Promo Savings ({order.couponCode}): -{formatPrice(order.couponDiscount)}
                 </p>
-              )}
+              </div>
+            )}
+
+            {/* Key Confirmation Metrics */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-ivory/60 border border-border rounded-[4px] p-4 font-sans text-xs">
+              <div>
+                <p className="uppercase tracking-[0.12em] text-ink-secondary text-[10px]">
+                  Order Number
+                </p>
+                <p className="mt-1 text-sm font-semibold text-brand-green">{order.orderId}</p>
+              </div>
+              <div>
+                <p className="uppercase tracking-[0.12em] text-ink-secondary text-[10px]">
+                  Dispatch Method
+                </p>
+                <p className="mt-1 text-sm font-medium text-ink">
+                  {order.deliveryOption === 'express'
+                    ? 'Express Priority'
+                    : 'Standard Dispatch'}
+                </p>
+              </div>
+              <div>
+                <p className="uppercase tracking-[0.12em] text-ink-secondary text-[10px]">
+                  Final Amount
+                </p>
+                <p className="mt-1 text-sm font-semibold text-ink tabular-nums">
+                  {formatPrice(order.total)}
+                </p>
+              </div>
             </div>
 
-            <div className="flex flex-wrap gap-3">
-              <Button asChild variant="outline" size="lg">
-                <Link to="/">Back to Home</Link>
+            {/* Destination & Estimated Delivery Info */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="border border-border rounded-[4px] p-4 space-y-1">
+                <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-ink flex items-center gap-1.5">
+                  <Truck className="w-3.5 h-3.5 text-brand-green" aria-hidden="true" />
+                  <span>Delivery Address</span>
+                </p>
+                <p className="font-sans text-sm font-medium text-ink pt-1">
+                  {order.customer.fullName}
+                </p>
+                <p className="font-sans text-xs text-ink-secondary">
+                  {order.shippingAddress.line1}
+                  {order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''}
+                </p>
+                <p className="font-sans text-xs text-ink-secondary">
+                  {order.shippingAddress.city}, {order.shippingAddress.state} —{' '}
+                  {order.shippingAddress.pincode}
+                </p>
+              </div>
+
+              <div className="border border-border rounded-[4px] p-4 space-y-1">
+                <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-ink flex items-center gap-1.5">
+                  <PackageCheck className="w-3.5 h-3.5 text-brand-green" aria-hidden="true" />
+                  <span>Fulfillment & Note</span>
+                </p>
+                {order.estimatedDeliveryLabel && (
+                  <p className="font-sans text-xs font-medium text-brand-green pt-1">
+                    {order.estimatedDeliveryLabel}
+                  </p>
+                )}
+                <p className="font-sans text-xs text-ink-secondary">
+                  Updates associated with {order.customer.email}
+                </p>
+                {order.notes && (
+                  <p className="font-sans text-xs text-ink-secondary pt-0.5">
+                    Note: “{order.notes}”
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Primary, Tracking & Secondary Actions */}
+            <div className="pt-2 border-t border-border flex flex-col sm:flex-row flex-wrap gap-3">
+              <Button asChild variant="primary" size="lg" className="w-full sm:w-auto">
+                <Link to={`/orders/${order.orderId}`}>
+                  <span>View Order Details</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </Link>
               </Button>
-              <Button asChild variant="primary" size="lg">
+
+              <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
+                <Link to={`/track-order?orderId=${order.orderId}`}>Track My Order</Link>
+              </Button>
+
+              <Button asChild variant="outline" size="lg" className="w-full sm:w-auto sm:ml-auto">
                 <Link to="/shop">Continue Shopping</Link>
               </Button>
             </div>
-          </div>
+          </motion.div>
         </div>
       </div>
     </section>

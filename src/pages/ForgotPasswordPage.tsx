@@ -190,6 +190,6 @@ export default function ForgotPasswordPage() {
           </div>
         </div>
       </div>
-    </section>
+    </motion.div>
   );
 }

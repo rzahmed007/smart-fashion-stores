@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   Check,
   ChevronDown,
@@ -262,16 +263,16 @@ export default function ProductDetailsPage() {
                     onClick={() => setActiveImageIdx(idx)}
                     aria-label={`View image ${idx + 1}`}
                     className={cn(
-                      'aspect-[3/4] overflow-hidden rounded-[4px] border bg-[#F1EFE4] transition-all',
+                      'group/thumb aspect-[3/4] overflow-hidden rounded-[4px] border bg-[#F1EFE4] transition-all duration-200',
                       activeImageIdx === idx
-                        ? 'border-brand-green ring-1 ring-brand-green'
-                        : 'border-border opacity-75 hover:opacity-100'
+                        ? 'border-brand-green ring-1 ring-brand-green shadow-sm'
+                        : 'border-border opacity-75 hover:opacity-100 hover:-translate-y-0.5 hover:border-brand-green/50'
                     )}
                   >
                     <img
                       src={img}
                       alt={`${product.name} thumbnail ${idx + 1}`}
-                      className="h-full w-full object-cover object-top"
+                      className="h-full w-full object-cover object-top transition-transform duration-300 group-hover/thumb:scale-105"
                     />
                   </button>
                 ))}
@@ -288,7 +289,11 @@ export default function ProductDetailsPage() {
                   setZoomOrigin({ x, y });
                 }}
               >
-                <img
+                <motion.img
+                  key={activeImage}
+                  initial={{ opacity: 0.65 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
                   src={activeImage}
                   alt={product.name}
                   style={
@@ -313,7 +318,7 @@ export default function ProductDetailsPage() {
           <div className="lg:col-span-5 space-y-6">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <span className="font-sans text-xs uppercase tracking-[0.16em] text-brand-secondary">
+                <span className="typo-label text-[11px] tracking-[0.15em] text-brand-secondary">
                   {product.category} · SKU {product.sku}
                 </span>
                 <div className="flex items-center gap-1 font-sans text-xs text-ink">
@@ -323,7 +328,7 @@ export default function ProductDetailsPage() {
                 </div>
               </div>
 
-              <h1 className="mt-2 font-serif text-[28px] sm:text-[36px] font-medium leading-[1.12] text-ink">
+              <h1 className="mt-2 typo-heading text-[28px] sm:text-[36px] text-ink">
                 {product.name}
               </h1>
               <p className="mt-1.5 font-sans text-sm text-ink-secondary">
@@ -358,7 +363,7 @@ export default function ProductDetailsPage() {
             {/* Fabric Summary */}
             <div className="px-4 py-3 rounded-[4px] bg-white border border-border flex items-center justify-between gap-4">
               <div>
-                <p className="font-sans text-[11px] uppercase tracking-[0.14em] text-ink-secondary">
+                <p className="typo-label text-[10.5px] tracking-[0.14em] text-ink-secondary">
                   Fabric & Craft
                 </p>
                 <p className="font-sans text-sm font-medium text-ink mt-0.5">{product.fabric}</p>
@@ -585,7 +590,7 @@ export default function ProductDetailsPage() {
 
         {/* Related Products */}
         <div className="mt-16 pt-12 border-t border-border">
-          <h2 className="font-serif text-[28px] sm:text-[34px] font-medium text-ink mb-6">
+          <h2 className="typo-heading text-[28px] sm:text-[34px] text-ink mb-6">
             You May Also Like
           </h2>
           <ProductGrid products={relatedProducts} />
@@ -594,7 +599,7 @@ export default function ProductDetailsPage() {
         {/* Recently Viewed */}
         {recentlyViewedProducts.length > 0 && (
           <div className="mt-14 pt-12 border-t border-border">
-            <h2 className="font-serif text-[26px] sm:text-[32px] font-medium text-ink mb-6">
+            <h2 className="typo-heading text-[26px] sm:text-[32px] text-ink mb-6">
               Recently Viewed
             </h2>
             <ProductGrid products={recentlyViewedProducts} />
