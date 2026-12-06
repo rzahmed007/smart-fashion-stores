@@ -2,17 +2,11 @@ import { useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useCatalogStore } from '@/store/useCatalogStore';
-import { catalogService, type SortOption } from '@/services/catalogService';
+import { catalogService, type AvailabilityFilter, type SortOption } from '@/services/catalogService';
 import { Breadcrumb, type BreadcrumbItem } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
 import { ProductGrid } from '@/components/product/ProductGrid';
-import {
-  catalogService,
-  type AvailabilityFilter,
-  type SortOption,
-} from '@/services/catalogService';
 import { CATEGORIES, COLLECTIONS } from '@/data/catalog';
-import { ProductGrid } from '@/components/product/ProductGrid';
 import { FilterContent, type ActiveFiltersState } from '@/components/product/FilterContent';
 import { FilterDrawer } from '@/components/product/FilterDrawer';
 import { ShopEditorialHero } from '@/components/shop/ShopEditorialHero';

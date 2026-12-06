@@ -163,8 +163,7 @@ export default function OrderSuccessPage() {
                 <p className="text-brand-secondary">
                   Promo Savings ({order.couponCode}): -{formatPrice(order.couponDiscount)}
                 </p>
-              </div>
-            )}
+              )}
 
             {/* Key Confirmation Metrics */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-ivory/60 border border-border rounded-[4px] p-4 font-sans text-xs">
@@ -252,8 +251,9 @@ export default function OrderSuccessPage() {
                 <Link to="/shop">Continue Shopping</Link>
               </Button>
             </div>
-          </motion.div>
+          </div>
         </div>
+      </div>
       </div>
     </section>
   );

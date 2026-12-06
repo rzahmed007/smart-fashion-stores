@@ -1033,6 +1033,8 @@ export default function CheckoutPage() {
                       {subtotal >= FREE_SHIPPING_THRESHOLD ? 'Complimentary' : formatPrice(150)}
                     </span>
                   </div>
+                </button>
+              </div>
 
                   <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
                     <Button
@@ -1054,8 +1056,10 @@ export default function CheckoutPage() {
                       <ArrowRight className="w-4 h-4" aria-hidden="true" />
                     </Button>
                   </div>
+                </div>
                 </motion.div>
               )}
+            </AnimatePresence>
 
             {/* Payment Option & Order Notes */}
             <div className="bg-white border border-border rounded-[4px] p-5 sm:p-6 space-y-4">
@@ -1126,7 +1130,8 @@ export default function CheckoutPage() {
               couponMessage={couponMessage}
               shippingFee={shippingFee}
               total={total}
-              isSubmitting={isSubmitting}
+              isBuyNowMode={isBuyNowMode}
+              onUpdateQuantity={updateQuantity}
               onCouponInputChange={setCouponInput}
               onApplyCoupon={handleApplyCoupon}
               onRemoveCoupon={() => {
@@ -1134,28 +1139,7 @@ export default function CheckoutPage() {
                 setCouponInput('');
                 setCouponMessage(null);
               }}
-            >
-              <CheckoutOrderSummary
-                items={checkoutItems}
-                subtotal={subtotal}
-                catalogDiscount={catalogDiscount}
-                couponCode={couponInput}
-                appliedCoupon={appliedCoupon}
-                couponDiscount={couponDiscount}
-                couponMessage={couponMessage}
-                shippingFee={shippingFee}
-                total={total}
-                isBuyNowMode={isBuyNowMode}
-                onUpdateQuantity={updateQuantity}
-                onCouponInputChange={setCouponInput}
-                onApplyCoupon={handleApplyCoupon}
-                onRemoveCoupon={() => {
-                  setAppliedCoupon(null);
-                  setCouponInput('');
-                  setCouponMessage(null);
-                }}
-              />
-            </motion.div>
+            />
           </div>
         </form>
       </div>

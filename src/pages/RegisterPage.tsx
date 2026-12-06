@@ -418,6 +418,6 @@ export default function RegisterPage() {
           Sign In.
         </Link>
       </p>
-    </motion.div>
+    </section>
   );
 }
