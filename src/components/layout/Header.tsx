@@ -168,8 +168,8 @@ export function Header() {
     >
       <AnnouncementBar />
 
-      <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 lg:h-[74px] items-center justify-between gap-4">
+      <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-5 xl:px-8">
+        <div className="flex h-16 lg:h-[74px] items-center justify-between gap-2 xl:gap-4">
           {/* Mobile Left Controls */}
           <motion.div
             initial={animateNav ? { opacity: 0, scale: 0.92 } : false}
@@ -202,13 +202,13 @@ export function Header() {
             transition={{ duration: animateNav ? 0.42 : 0, delay: animateNav ? 0.08 : 0, ease: EDITORIAL_EASE }}
             className="shrink-0"
           >
-            <BrandLogo className="shrink-0" />
+            <BrandLogo size="header" className="shrink-0" />
           </motion.div>
 
           {/* Desktop Navigation */}
           <nav
             aria-label="Primary navigation"
-            className="hidden lg:flex items-center gap-3.5 xl:gap-6"
+            className="hidden lg:flex items-center gap-2.5 xl:gap-5 2xl:gap-6"
           >
             {PRIMARY_NAV_ITEMS.map((item, idx) => {
               const isMegaOpen = activeMega?.label === item.label;
@@ -286,7 +286,7 @@ export function Header() {
             initial={animateNav ? { opacity: 0, scale: 0.92 } : false}
             animate={navRevealed ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.92 }}
             transition={{ duration: animateNav ? 0.38 : 0, delay: animateNav ? 0.28 : 0, ease: EDITORIAL_EASE }}
-            className="flex items-center gap-0.5 sm:gap-1.5 shrink-0"
+            className="flex items-center gap-0.5 sm:gap-1.5 lg:gap-0 xl:gap-1.5 shrink-0"
           >
             <button
               type="button"
@@ -538,7 +538,7 @@ export function Header() {
           <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px] lg:hidden" />
           <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-[86%] max-w-[340px] bg-ivory border-r border-border flex flex-col focus:outline-none lg:hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border bg-white">
-              <BrandLogo />
+              <BrandLogo size="drawer" />
               <Dialog.Close
                 aria-label="Close navigation menu"
                 className="h-9 w-9 rounded-[4px] border border-border flex items-center justify-center text-ink"

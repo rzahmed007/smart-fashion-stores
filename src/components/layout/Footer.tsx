@@ -38,7 +38,7 @@ export function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 pb-12 border-b border-white/15">
           {/* Brand Column */}
           <div className="lg:col-span-4 space-y-4">
-            <BrandLogo variant="light" showTagline />
+            <BrandLogo variant="light" size="footer" />
             <p className="font-sans text-sm leading-relaxed text-ivory/80 max-w-sm">
               Contemporary Indian ethnic wear designed with heritage weaves, refined silhouettes,
               and thoughtful tailoring for the sharp modern woman.
