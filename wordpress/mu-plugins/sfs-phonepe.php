@@ -112,14 +112,21 @@ function sfs_ppe_verify_order_access(WC_Order $order, WP_REST_Request $req) {
     $order_customer_id = (int) $order->get_customer_id();
     $current_user_id = get_current_user_id();
 
-    if ($order_customer_id > 0 && $current_user_id === $order_customer_id) {
-        return true;
+    if ($current_user_id > 0) {
+        if ($order_customer_id > 0 && $current_user_id !== $order_customer_id) {
+            return new WP_Error('forbidden', 'You do not have permission to access this order.', ['status' => 403]);
+        }
+        if ($order_customer_id > 0 && $current_user_id === $order_customer_id) {
+            return true;
+        }
     }
 
-    $provided_key = sanitize_text_field((string) $req->get_param('order_key'));
-    $actual_key = (string) $order->get_order_key();
-    if ($provided_key && $actual_key && hash_equals($actual_key, $provided_key)) {
-        return true;
+    if ($current_user_id === 0) {
+        $provided_key = sanitize_text_field((string) $req->get_param('order_key'));
+        $actual_key = (string) $order->get_order_key();
+        if ($provided_key && $actual_key && hash_equals($actual_key, $provided_key)) {
+            return true;
+        }
     }
 
     if ($order_customer_id > 0) {
