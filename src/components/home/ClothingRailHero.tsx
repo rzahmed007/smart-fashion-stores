@@ -16,6 +16,7 @@ import type { Product } from '@/types';
 import { useUIStore } from '@/store/useUIStore';
 import { useWishlistStore } from '@/store/useWishlistStore';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useIntroSequence } from '@/context/IntroSequenceContext';
 import { Button } from '@/components/ui/Button';
 import { RailGarmentHanger } from '@/components/home/RailGarmentHanger';
 import { calculateDiscountPercent, formatPrice } from '@/utils/format';
@@ -45,6 +46,14 @@ const DEFAULT_COPY = {
 
 const AUTOPLAY_INTERVAL_MS = 4200;
 const IDLE_RESUME_MS = 10000;
+const HERO_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+function splitHeadlineLines(headline: string): [string, string] | [string] {
+  const words = headline.trim().split(/\s+/);
+  if (words.length < 3) return [headline];
+  const cut = Math.ceil(words.length / 2.2);
+  return [words.slice(0, cut).join(' '), words.slice(cut).join(' ')];
+}
 
 function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
@@ -80,6 +89,11 @@ export function ClothingRailHero({
   const [dragNudgeX, setDragNudgeX] = useState<number>(0);
 
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const { introPhase, shouldChoreographEntrance } = useIntroSequence();
+  const animateHero = shouldChoreographEntrance && !reducedMotion;
+  const heroRevealed = !animateHero || introPhase !== 'playing';
+  const headlineLines = useMemo(() => splitHeadlineLines(headline), [headline]);
+
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const isTablet = useMediaQuery('(min-width: 640px)');
   const isFinePointer = useMediaQuery('(hover: hover) and (pointer: fine)');
@@ -636,35 +650,83 @@ export function ClothingRailHero({
         {/* A. Editorial Introductory Header */}
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3.5 lg:gap-8">
           <div className="max-w-2xl min-w-0">
-            <p className="typo-label text-[11px] sm:text-xs text-brand-secondary">
+            <motion.p
+              initial={animateHero ? { opacity: 0, y: 8 } : false}
+              animate={heroRevealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
+              transition={{ duration: animateHero ? 0.38 : 0, delay: animateHero ? 0.06 : 0, ease: HERO_EASE }}
+              className="typo-label text-[11px] sm:text-xs text-brand-secondary"
+            >
               {eyebrow}
-            </p>
+            </motion.p>
             <h1 className="mt-1.5 typo-hero text-[30px] sm:text-[42px] lg:text-[48px] text-ink">
-              {headline}
+              {headlineLines.map((line, lineIdx) => (
+                <span key={lineIdx} className="block overflow-hidden">
+                  <motion.span
+                    className="block"
+                    initial={animateHero ? { y: '108%', opacity: 0.01 } : false}
+                    animate={heroRevealed ? { y: '0%', opacity: 1 } : { y: '108%', opacity: 0.01 }}
+                    transition={{
+                      duration: animateHero ? 0.5 : 0,
+                      delay: animateHero ? 0.12 + lineIdx * 0.09 : 0,
+                      ease: HERO_EASE,
+                    }}
+                  >
+                    {line}
+                  </motion.span>
+                </span>
+              ))}
             </h1>
-            <p className="mt-2 typo-body text-[13.5px] sm:text-[15px] text-ink-secondary max-w-xl">
+            <motion.p
+              initial={animateHero ? { opacity: 0, y: 12 } : false}
+              animate={heroRevealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+              transition={{ duration: animateHero ? 0.44 : 0, delay: animateHero ? 0.28 : 0, ease: HERO_EASE }}
+              className="mt-2 typo-body text-[13.5px] sm:text-[15px] text-ink-secondary max-w-xl"
+            >
               {description}
-            </p>
+            </motion.p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0">
-            <Button asChild variant="primary" size="md">
-              <Link to={ctaTo}>
-                <span>{ctaLabel}</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="md">
-              <Link to={secondaryCtaTo}>{secondaryCtaLabel}</Link>
-            </Button>
+            <motion.div
+              initial={animateHero ? { opacity: 0, y: 10 } : false}
+              animate={heroRevealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
+              transition={{ duration: animateHero ? 0.4 : 0, delay: animateHero ? 0.34 : 0, ease: HERO_EASE }}
+            >
+              <Button asChild variant="primary" size="md">
+                <Link to={ctaTo}>
+                  <span>{ctaLabel}</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </Link>
+              </Button>
+            </motion.div>
+            <motion.div
+              initial={animateHero ? { opacity: 0, y: 10 } : false}
+              animate={heroRevealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
+              transition={{ duration: animateHero ? 0.4 : 0, delay: animateHero ? 0.41 : 0, ease: HERO_EASE }}
+            >
+              <Button asChild variant="outline" size="md">
+                <Link to={secondaryCtaTo}>{secondaryCtaLabel}</Link>
+              </Button>
+            </motion.div>
           </div>
         </div>
 
         {/* B. Physical Boutique Clothing Rail Stage */}
-        <div
+        <motion.div
           role="region"
           aria-roledescription="carousel"
           aria-label="Interactive boutique clothing rail"
+          initial={
+            animateHero
+              ? { clipPath: 'inset(7% 0% 14% 0%)', scale: 1.04, opacity: 0.01 }
+              : false
+          }
+          animate={
+            heroRevealed
+              ? { clipPath: 'inset(0% 0% 0% 0%)', scale: 1, opacity: 1 }
+              : { clipPath: 'inset(7% 0% 14% 0%)', scale: 1.04, opacity: 0.01 }
+          }
+          transition={{ duration: animateHero ? 0.6 : 0, delay: animateHero ? 0.16 : 0, ease: HERO_EASE }}
           className="relative mt-4 sm:mt-6"
         >
           {/* Subtle boutique guidance bar */}
@@ -860,10 +922,15 @@ export function ClothingRailHero({
               )}
             </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* C. Selected Garment Editorial Information Dock */}
-        <div className="mt-4 pt-4 border-t border-border/80">
+        <motion.div
+          initial={animateHero ? { opacity: 0, y: 14 } : false}
+          animate={heroRevealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
+          transition={{ duration: animateHero ? 0.46 : 0, delay: animateHero ? 0.44 : 0, ease: HERO_EASE }}
+          className="mt-4 pt-4 border-t border-border/80"
+        >
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={activeProduct.id}
@@ -1008,7 +1075,7 @@ export function ClothingRailHero({
               </div>
             </motion.div>
           </AnimatePresence>
-        </div>
+        </motion.div>
       </div>
     </section>
   );

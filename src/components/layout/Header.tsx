@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { AnnouncementBar } from '@/components/layout/AnnouncementBar';
 import { BrandLogo } from '@/components/ui/BrandLogo';
+import { useIntroSequence } from '@/context/IntroSequenceContext';
 import { PRIMARY_NAV_ITEMS, type NavItem } from '@/data/navigation';
 import { useCartStore } from '@/store/useCartStore';
 import { useWishlistStore } from '@/store/useWishlistStore';
@@ -28,6 +29,9 @@ export function Header() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const { introPhase, shouldChoreographEntrance } = useIntroSequence();
+  const animateNav = shouldChoreographEntrance && !reducedMotion;
+  const navRevealed = !animateNav || introPhase !== 'playing';
 
   const [activeMega, setActiveMega] = useState<NavItem | null>(null);
   const [direction, setDirection] = useState<1 | -1 | 0>(0);
@@ -148,7 +152,11 @@ export function Header() {
   };
 
   return (
-    <header
+    <motion.header
+      data-testid="site-header"
+      initial={animateNav ? { opacity: 0 } : false}
+      animate={{ opacity: navRevealed ? 1 : 0 }}
+      transition={{ duration: animateNav ? 0.36 : 0, delay: animateNav ? 0.04 : 0, ease: EDITORIAL_EASE }}
       className="sticky top-0 z-40 w-full bg-ivory/95 backdrop-blur-md border-b border-border"
       onMouseEnter={clearCloseTimer}
       onMouseLeave={scheduleClose}
@@ -163,7 +171,12 @@ export function Header() {
       <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 lg:h-[74px] items-center justify-between gap-4">
           {/* Mobile Left Controls */}
-          <div className="flex items-center gap-1.5 lg:hidden">
+          <motion.div
+            initial={animateNav ? { opacity: 0, scale: 0.92 } : false}
+            animate={navRevealed ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.92 }}
+            transition={{ duration: animateNav ? 0.34 : 0, delay: animateNav ? 0.1 : 0, ease: EDITORIAL_EASE }}
+            className="flex items-center gap-1.5 lg:hidden"
+          >
             <button
               type="button"
               onClick={openMobileMenu}
@@ -180,10 +193,17 @@ export function Header() {
             >
               <Search className="w-5 h-5" />
             </button>
-          </div>
+          </motion.div>
 
           {/* Brand Logo */}
-          <BrandLogo className="shrink-0" />
+          <motion.div
+            initial={animateNav ? { opacity: 0, y: -10 } : false}
+            animate={navRevealed ? { opacity: 1, y: 0 } : { opacity: 0, y: -10 }}
+            transition={{ duration: animateNav ? 0.42 : 0, delay: animateNav ? 0.08 : 0, ease: EDITORIAL_EASE }}
+            className="shrink-0"
+          >
+            <BrandLogo className="shrink-0" />
+          </motion.div>
 
           {/* Desktop Navigation */}
           <nav
@@ -195,8 +215,15 @@ export function Header() {
               const isHovered = hoveredNav === item.label;
 
               return (
-                <div
+                <motion.div
                   key={item.label}
+                  initial={animateNav ? { opacity: 0, y: -8 } : false}
+                  animate={navRevealed ? { opacity: 1, y: 0 } : { opacity: 0, y: -8 }}
+                  transition={{
+                    duration: animateNav ? 0.36 : 0,
+                    delay: animateNav ? 0.14 + idx * 0.045 : 0,
+                    ease: EDITORIAL_EASE,
+                  }}
                   className="relative py-2.5"
                   onMouseEnter={() => handleNavMouseEnter(item, idx)}
                   onMouseLeave={clearSwitchTimer}
@@ -249,13 +276,18 @@ export function Header() {
                       </>
                     )}
                   </NavLink>
-                </div>
+                </motion.div>
               );
             })}
           </nav>
 
           {/* Right Utility Actions */}
-          <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
+          <motion.div
+            initial={animateNav ? { opacity: 0, scale: 0.92 } : false}
+            animate={navRevealed ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.92 }}
+            transition={{ duration: animateNav ? 0.38 : 0, delay: animateNav ? 0.28 : 0, ease: EDITORIAL_EASE }}
+            className="flex items-center gap-0.5 sm:gap-1.5 shrink-0"
+          >
             <button
               type="button"
               onClick={openSearch}
@@ -310,7 +342,7 @@ export function Header() {
                 </span>
               )}
             </button>
-          </div>
+          </motion.div>
         </div>
       </div>
 
@@ -649,6 +681,6 @@ export function Header() {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-    </header>
+    </motion.header>
   );
 }

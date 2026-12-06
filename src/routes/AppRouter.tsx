@@ -1,30 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { IntroSequenceProvider } from '@/context/IntroSequenceContext';
 import {
   IntroLogoReveal,
   StaticLogoFallback,
 } from '@/components/layout/IntroLogoReveal';
 import { MainLayout } from '@/components/layout/MainLayout';
+import HomePage from '@/pages/HomePage';
 
-const INTRO_SESSION_KEY = 'sfs_intro_played';
-
-function shouldPlaySessionIntro(): boolean {
-  try {
-    return window.sessionStorage.getItem(INTRO_SESSION_KEY) !== '1';
-  } catch {
-    return false;
-  }
-}
-
-function markSessionIntroPlayed(): void {
-  try {
-    window.sessionStorage.setItem(INTRO_SESSION_KEY, '1');
-  } catch {
-    // Ignore storage restrictions
-  }
-}
-
-const HomePage = lazy(() => import('@/pages/HomePage'));
 const ShopPage = lazy(() => import('@/pages/ShopPage'));
 const ProductDetailsPage = lazy(() => import('@/pages/ProductDetailsPage'));
 const WishlistPage = lazy(() => import('@/pages/WishlistPage'));
@@ -89,18 +72,12 @@ function PageLoader() {
 }
 
 export function AppRouter() {
-  const [showIntro, setShowIntro] = useState<boolean>(() => shouldPlaySessionIntro());
-
-  const handleIntroComplete = useCallback(() => {
-    markSessionIntroPlayed();
-    setShowIntro(false);
-  }, []);
-
   return (
     <BrowserRouter>
-      <RouteEffects />
-      {showIntro && <IntroLogoReveal onComplete={handleIntroComplete} />}
-      <Suspense fallback={showIntro ? null : <PageLoader />}>
+      <IntroSequenceProvider>
+        <RouteEffects />
+        <IntroLogoReveal />
+        <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route element={<MainLayout />}>
             <Route path="/" element={<HomePage />} />
@@ -131,7 +108,8 @@ export function AppRouter() {
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>
-      </Suspense>
+        </Suspense>
+      </IntroSequenceProvider>
     </BrowserRouter>
   );
 }
