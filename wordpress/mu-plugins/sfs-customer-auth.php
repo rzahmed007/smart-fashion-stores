@@ -51,7 +51,18 @@ function sfs_init_customer_session(int $user_id, bool $remember = true): string 
     wp_set_auth_cookie($user_id, $remember, is_ssl(), $token);
 
     if (defined('LOGGED_IN_COOKIE')) {
-        $_COOKIE[LOGGED_IN_COOKIE] = wp_generate_auth_cookie($user_id, $expiration, 'logged_in', $token);
+        $logged_in_cookie = wp_generate_auth_cookie($user_id, $expiration, 'logged_in', $token);
+        $_COOKIE[LOGGED_IN_COOKIE] = $logged_in_cookie;
+        if (is_ssl() && !headers_sent()) {
+            setcookie(LOGGED_IN_COOKIE, $logged_in_cookie, [
+                'expires'  => $remember ? $expiration : 0,
+                'path'     => defined('COOKIEPATH') ? COOKIEPATH : '/',
+                'domain'   => defined('COOKIE_DOMAIN') ? COOKIE_DOMAIN : '',
+                'secure'   => true,
+                'httponly' => true,
+                'samesite' => 'None',
+            ]);
+        }
     }
 
     return wp_create_nonce('wp_rest');
