@@ -1,0 +1,141 @@
+import { useState, type InputHTMLAttributes } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Check } from 'lucide-react';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { cn } from '@/utils/cn';
+
+interface FloatingInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'prefix'> {
+  id: string;
+  label: string;
+  value: string;
+  required?: boolean;
+  error?: string;
+  isValid?: boolean;
+  showValidation?: boolean;
+  prefixNode?: React.ReactNode;
+  containerClassName?: string;
+}
+
+/**
+ * 21st.dev-inspired floating label input tailored to Smart Fashion Stores:
+ * - Warm ivory surface, thin heritage border, forest green focus transition
+ * - Validates gently only after interaction or step submission attempt
+ */
+export function FloatingInput({
+  id,
+  label,
+  value,
+  required = false,
+  error,
+  isValid = false,
+  showValidation = false,
+  prefixNode,
+  containerClassName,
+  className,
+  onFocus,
+  onBlur,
+  ...rest
+}: FloatingInputProps) {
+  const [focused, setFocused] = useState(false);
+  const [interacted, setInteracted] = useState(false);
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+
+  const hasValue = value.length > 0;
+  const isFloating = focused || hasValue || Boolean(prefixNode);
+  const displayError = Boolean(error && (showValidation || interacted));
+  const displayValid = Boolean(!displayError && isValid && hasValue);
+
+  return (
+    <div className={cn('w-full', containerClassName)}>
+      <div
+        className={cn(
+          'relative flex items-center rounded-[4px] border bg-white transition-all duration-200',
+          displayError
+            ? 'border-red-600/80 ring-1 ring-red-600/15'
+            : focused
+            ? 'border-brand-green ring-2 ring-brand-green/10'
+            : 'border-border hover:border-brand-muted'
+        )}
+      >
+        {prefixNode && (
+          <div className="shrink-0 pl-3 pr-2 border-r border-border/80 flex items-center h-7">
+            {prefixNode}
+          </div>
+        )}
+
+        <div className="relative flex-1 min-w-0">
+          <input
+            id={id}
+            value={value}
+            required={required}
+            aria-invalid={displayError}
+            aria-describedby={displayError ? `${id}-error` : undefined}
+            onFocus={(e) => {
+              setFocused(true);
+              onFocus?.(e);
+            }}
+            onBlur={(e) => {
+              setFocused(false);
+              setInteracted(true);
+              onBlur?.(e);
+            }}
+            placeholder=" "
+            className={cn(
+              'peer w-full h-[52px] bg-transparent px-3.5 pt-4 pb-1.5 font-sans text-sm text-ink placeholder:text-transparent focus:outline-none',
+              displayValid && 'pr-9',
+              className
+            )}
+            {...rest}
+          />
+
+          <label
+            htmlFor={id}
+            className={cn(
+              'pointer-events-none absolute left-3.5 transition-all duration-200 origin-left font-sans select-none truncate max-w-[calc(100%-2.25rem)]',
+              isFloating
+                ? 'top-1.5 text-[10.5px] font-medium uppercase tracking-[0.1em]'
+                : 'top-1/2 -translate-y-1/2 text-sm',
+              displayError
+                ? 'text-red-700'
+                : focused
+                ? 'text-brand-green'
+                : 'text-ink-secondary'
+            )}
+          >
+            {label}
+            {required && <span className="ml-0.5 text-brand-green">*</span>}
+          </label>
+        </div>
+
+        {/* Subtle Valid Checkmark */}
+        {displayValid && (
+          <motion.span
+            initial={reducedMotion ? false : { scale: 0.7, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: reducedMotion ? 0 : 0.18 }}
+            aria-hidden="true"
+            className="pr-3 text-brand-green shrink-0"
+          >
+            <Check className="w-4 h-4" />
+          </motion.span>
+        )}
+      </div>
+
+      <AnimatePresence initial={false}>
+        {displayError && (
+          <motion.p
+            id={`${id}-error`}
+            role="alert"
+            initial={reducedMotion ? false : { opacity: 0, y: -4, height: 0 }}
+            animate={{ opacity: 1, y: 0, height: 'auto' }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -4, height: 0 }}
+            transition={{ duration: reducedMotion ? 0 : 0.18 }}
+            className="mt-1.5 font-sans text-xs text-red-700"
+          >
+            {error}
+          </motion.p>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

@@ -1,16 +1,44 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Info, ShieldCheck, Truck } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  ArrowRight,
+  Banknote,
+  Info,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Truck,
+} from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
 import { useCustomerStore } from '@/store/useCustomerStore';
-import type { OrderSummary } from '@/types';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import type { OrderSummary, SavedAddress } from '@/types';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
+import { CheckoutStepper, type CheckoutStepDef } from '@/components/checkout/CheckoutStepper';
+import { FloatingInput } from '@/components/checkout/FloatingInput';
+import { AddressSelectionCards } from '@/components/checkout/AddressSelectionCards';
+import { CheckoutRadioCard } from '@/components/checkout/CheckoutRadioCard';
 import { CheckoutOrderSummary } from '@/components/checkout/CheckoutOrderSummary';
+import { CheckoutReviewStep } from '@/components/checkout/CheckoutReviewStep';
 import { formatPrice } from '@/utils/format';
-import { cn } from '@/utils/cn';
 
 const FREE_SHIPPING_THRESHOLD = 2999;
+
+const CHECKOUT_STEPS: CheckoutStepDef[] = [
+  { id: 'contact', label: 'Contact' },
+  { id: 'delivery', label: 'Delivery' },
+  { id: 'payment', label: 'Payment' },
+  { id: 'review', label: 'Review' },
+];
+
+const COUNTRY_CODES = [
+  { code: '+91', label: 'IN +91' },
+  { code: '+1', label: 'US +1' },
+  { code: '+44', label: 'UK +44' },
+  { code: '+971', label: 'AE +971' },
+];
 
 interface FormErrors {
   fullName?: string;
@@ -20,6 +48,7 @@ interface FormErrors {
   city?: string;
   state?: string;
   pincode?: string;
+  country?: string;
   billingLine1?: string;
   billingCity?: string;
   billingPincode?: string;
@@ -29,45 +58,88 @@ export default function CheckoutPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isBuyNowMode = searchParams.get('mode') === 'buy-now';
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
   const {
     items: cartItems,
     buyNowItem,
+    updateQuantity,
     clearCart,
     clearBuyNowItem,
     setLastOrder,
   } = useCartStore();
-  const addCustomerOrder = useCustomerStore((s) => s.addOrder);
+  const {
+    isAuthenticated,
+    profile,
+    addresses,
+    addOrder: addCustomerOrder,
+  } = useCustomerStore();
 
   const checkoutItems = isBuyNowMode && buyNowItem ? [buyNowItem] : cartItems;
 
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [line1, setLine1] = useState('');
-  const [line2, setLine2] = useState('');
-  const [city, setCity] = useState('');
-  const [stateName, setStateName] = useState('');
-  const [pincode, setPincode] = useState('');
+  // Multi-step state
+  const [currentStep, setCurrentStep] = useState(0);
+  const [stepDirection, setStepDirection] = useState<1 | -1>(1);
+  const [maxCompletedStep, setMaxCompletedStep] = useState(0);
+
+  // Step 1: Contact Information
+  const [fullName, setFullName] = useState(() =>
+    isAuthenticated ? profile.fullName : ''
+  );
+  const [email, setEmail] = useState(() => (isAuthenticated ? profile.email : ''));
+  const [countryCode, setCountryCode] = useState('+91');
+  const [phone, setPhone] = useState(() =>
+    isAuthenticated ? profile.phone.replace(/\D/g, '').slice(-10) : ''
+  );
+  const [step1Submitted, setStep1Submitted] = useState(false);
+
+  // Step 2: Shipping Address & Delivery Option
+  const defaultSavedAddr =
+    isAuthenticated && addresses.length > 0
+      ? addresses.find((a) => a.isDefault) ?? addresses[0]
+      : null;
+
+  const [selectedAddressId, setSelectedAddressId] = useState<string | 'new'>(() =>
+    defaultSavedAddr ? defaultSavedAddr.id : 'new'
+  );
+  const [line1, setLine1] = useState(() => defaultSavedAddr?.line1 ?? '');
+  const [line2, setLine2] = useState(() => defaultSavedAddr?.line2 ?? '');
+  const [city, setCity] = useState(() => defaultSavedAddr?.city ?? '');
+  const [stateName, setStateName] = useState(() => defaultSavedAddr?.state ?? '');
+  const [pincode, setPincode] = useState(() => defaultSavedAddr?.pincode ?? '');
+  const [country, setCountry] = useState('India');
 
   const [sameAsShipping, setSameAsShipping] = useState(true);
   const [billingLine1, setBillingLine1] = useState('');
   const [billingCity, setBillingCity] = useState('');
   const [billingPincode, setBillingPincode] = useState('');
-
   const [deliveryOption, setDeliveryOption] = useState<'standard' | 'express'>('standard');
+  const [step2Submitted, setStep2Submitted] = useState(false);
+
+  // Step 3: Payment & Special Instructions
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'online-demo'>('cod');
   const [notes, setNotes] = useState('');
 
+  // Coupon & Submission State
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [couponMessage, setCouponMessage] = useState<string | null>(null);
-
-  const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionError, setSubmissionError] = useState<string | null>(null);
   const submittedRef = useRef(false);
+  const stepCardRef = useRef<HTMLDivElement>(null);
 
-  const subtotal = checkoutItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  useEffect(() => {
+    return () => {
+      submittedRef.current = false;
+    };
+  }, []);
+
+  // Pricing — single authoritative source synced with cartItems/buyNowItem & coupon/shipping
+  const subtotal = checkoutItems.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0
+  );
   const mrpTotal = checkoutItems.reduce(
     (sum, item) => sum + (item.originalPrice ?? item.price) * item.quantity,
     0
@@ -78,15 +150,15 @@ export default function CheckoutPage() {
     appliedCoupon === 'SMART10'
       ? Math.round(subtotal * 0.1)
       : appliedCoupon === 'FESTIVE500' && subtotal >= 4000
-        ? 500
-        : 0;
+      ? 500
+      : 0;
 
   const shippingFee =
     deliveryOption === 'express'
       ? 299
       : subtotal >= FREE_SHIPPING_THRESHOLD
-        ? 0
-        : 150;
+      ? 0
+      : 150;
 
   const total = Math.max(0, subtotal - couponDiscount + shippingFee);
 
@@ -98,7 +170,7 @@ export default function CheckoutPage() {
     }
     if (code === 'SMART10') {
       setAppliedCoupon('SMART10');
-      setCouponMessage('Demo code SMART10 applied for 10% off.');
+      setCouponMessage('Promo SMART10 applied — 10% catalogue privilege.');
       return;
     }
     if (code === 'FESTIVE500') {
@@ -107,101 +179,187 @@ export default function CheckoutPage() {
         return;
       }
       setAppliedCoupon('FESTIVE500');
-      setCouponMessage('Demo code FESTIVE500 applied for ₹500 off.');
+      setCouponMessage('Promo FESTIVE500 applied — ₹500 privilege deducted.');
       return;
     }
-    setCouponMessage('Invalid promo code. Try SMART10 or FESTIVE500.');
+    setCouponMessage('Invalid promo code. Supported demo codes: SMART10 or FESTIVE500.');
   };
 
-  const validate = (): FormErrors => {
-    const next: FormErrors = {};
-    if (!fullName.trim() || fullName.trim().length < 2) {
-      next.fullName = 'Please enter your full name.';
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      next.email = 'Please enter a valid email address.';
-    }
-    if (phone.replace(/\D/g, '').length !== 10) {
-      next.phone = 'Please enter a 10-digit mobile number.';
-    }
-    if (!line1.trim() || line1.trim().length < 5) {
-      next.line1 = 'Please enter your street address / house details.';
-    }
-    if (!city.trim()) {
-      next.city = 'City is required.';
-    }
-    if (!stateName.trim()) {
-      next.state = 'State is required.';
-    }
-    if (pincode.replace(/\D/g, '').length !== 6) {
-      next.pincode = 'Enter a valid 6-digit PIN code.';
-    }
-    if (!sameAsShipping) {
-      if (!billingLine1.trim()) next.billingLine1 = 'Billing street address is required.';
-      if (!billingCity.trim()) next.billingCity = 'Billing city is required.';
-      if (billingPincode.replace(/\D/g, '').length !== 6) {
-        next.billingPincode = 'Enter a valid 6-digit billing PIN code.';
-      }
-    }
-    return next;
+  // Validation per section
+  const isNameValid = fullName.trim().length >= 2;
+  const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const cleanPhoneDigits = phone.replace(/\D/g, '');
+  const isPhoneValid =
+    countryCode === '+91'
+      ? /^[6-9]\d{9}$/.test(cleanPhoneDigits) || cleanPhoneDigits.length === 10
+      : cleanPhoneDigits.length >= 8 && cleanPhoneDigits.length <= 12;
+
+  const contactErrors: FormErrors = {
+    fullName: !isNameValid ? 'Please enter your full name (minimum 2 characters).' : undefined,
+    email: !isEmailValid ? 'Please enter a valid email address.' : undefined,
+    phone: !isPhoneValid
+      ? countryCode === '+91'
+        ? 'Please enter a valid 10-digit Indian mobile number.'
+        : 'Please enter a valid mobile number (8–12 digits).'
+      : undefined,
+  };
+
+  const isLine1Valid = line1.trim().length >= 5;
+  const isCityValid = city.trim().length >= 2;
+  const isStateValid = stateName.trim().length >= 2;
+  const isPinValid = pincode.replace(/\D/g, '').length === 6;
+  const isCountryValid = country.trim().length >= 2;
+
+  const isBillingLine1Valid = sameAsShipping || billingLine1.trim().length >= 5;
+  const isBillingCityValid = sameAsShipping || billingCity.trim().length >= 2;
+  const isBillingPinValid = sameAsShipping || billingPincode.replace(/\D/g, '').length === 6;
+
+  const shippingErrors: FormErrors = {
+    line1: !isLine1Valid ? 'Please enter your street address / house number.' : undefined,
+    city: !isCityValid ? 'City is required.' : undefined,
+    state: !isStateValid ? 'State is required.' : undefined,
+    pincode: !isPinValid ? 'Enter a valid 6-digit PIN code.' : undefined,
+    country: !isCountryValid ? 'Country is required.' : undefined,
+    billingLine1: !isBillingLine1Valid ? 'Billing street address is required.' : undefined,
+    billingCity: !isBillingCityValid ? 'Billing city is required.' : undefined,
+    billingPincode: !isBillingPinValid ? 'Enter a valid 6-digit billing PIN code.' : undefined,
+  };
+
+  const hasErrors = (errObj: FormErrors) => Object.values(errObj).some(Boolean);
+
+  const handleSelectSavedAddress = (addr: SavedAddress) => {
+    setSelectedAddressId(addr.id);
+    setLine1(addr.line1);
+    setLine2(addr.line2 ?? '');
+    setCity(addr.city);
+    setStateName(addr.state);
+    setPincode(addr.pincode);
+    setCountry('India');
+  };
+
+  const handleSelectNewAddress = () => {
+    setSelectedAddressId('new');
+    setLine1('');
+    setLine2('');
+    setCity('');
+    setStateName('');
+    setPincode('');
+  };
+
+  const goToStep = (targetStep: number) => {
+    setStepDirection(targetStep >= currentStep ? 1 : -1);
+    setCurrentStep(targetStep);
+    window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+  };
+
+  const handleNextFromContact = () => {
+    setStep1Submitted(true);
+    if (hasErrors(contactErrors)) return;
+    setMaxCompletedStep((prev) => Math.max(prev, 1));
+    goToStep(1);
+  };
+
+  const handleNextFromDelivery = () => {
+    setStep2Submitted(true);
+    if (hasErrors(shippingErrors)) return;
+    setMaxCompletedStep((prev) => Math.max(prev, 2));
+    goToStep(2);
+  };
+
+  const handleNextFromPayment = () => {
+    setMaxCompletedStep((prev) => Math.max(prev, 3));
+    goToStep(3);
   };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (submittedRef.current || isSubmitting || checkoutItems.length === 0) return;
 
-    const validationErrors = validate();
-    setErrors(validationErrors);
-    if (Object.keys(validationErrors).length > 0) return;
-
-    submittedRef.current = true;
-    setIsSubmitting(true);
-
-    const orderId = `SFS-DEMO-${Math.floor(100000 + Math.random() * 900000)}`;
-    const order: OrderSummary = {
-      orderId,
-      createdAt: new Date().toISOString(),
-      items: checkoutItems,
-      subtotal,
-      discount: catalogDiscount,
-      couponDiscount,
-      couponCode: appliedCoupon ?? undefined,
-      shipping: shippingFee,
-      total,
-      paymentMethod,
-      deliveryOption,
-      customer: {
-        fullName: fullName.trim(),
-        email: email.trim(),
-        phone: phone.replace(/\D/g, ''),
-      },
-      shippingAddress: {
-        line1: line1.trim(),
-        line2: line2.trim() || undefined,
-        city: city.trim(),
-        state: stateName.trim(),
-        pincode: pincode.replace(/\D/g, ''),
-      },
-      notes: notes.trim() || undefined,
-      mode: isBuyNowMode && buyNowItem ? 'buy-now' : 'cart',
-      status: 'Confirmed',
-      estimatedDeliveryLabel:
-        deliveryOption === 'express'
-          ? 'Simulated Estimate: 1–2 Business Days'
-          : 'Simulated Estimate: 3–5 Business Days',
-      isDemo: true,
-    };
-
-    setLastOrder(order);
-    addCustomerOrder(order);
-
-    if (isBuyNowMode && buyNowItem) {
-      clearBuyNowItem();
-    } else {
-      clearCart();
+    // If user hits Enter on an earlier step, advance step safely rather than submitting prematurely
+    if (currentStep === 0) {
+      handleNextFromContact();
+      return;
+    }
+    if (currentStep === 1) {
+      handleNextFromDelivery();
+      return;
+    }
+    if (currentStep === 2) {
+      handleNextFromPayment();
+      return;
     }
 
-    navigate('/order-success', { state: { order }, replace: true });
+    // Defensive full validation before final order creation
+    setStep1Submitted(true);
+    setStep2Submitted(true);
+    if (hasErrors(contactErrors)) {
+      goToStep(0);
+      return;
+    }
+    if (hasErrors(shippingErrors)) {
+      goToStep(1);
+      return;
+    }
+
+    submittedRef.current = true;
+    setSubmissionError(null);
+    setIsSubmitting(true);
+
+    window.setTimeout(() => {
+      try {
+        const orderId = `SFS-${Math.floor(100000 + Math.random() * 900000)}`;
+        const order: OrderSummary = {
+          orderId,
+          createdAt: new Date().toISOString(),
+          items: checkoutItems,
+          subtotal,
+          discount: catalogDiscount,
+          couponDiscount,
+          couponCode: appliedCoupon ?? undefined,
+          shipping: shippingFee,
+          total,
+          paymentMethod,
+          deliveryOption,
+          customer: {
+            fullName: fullName.trim(),
+            email: email.trim(),
+            phone: `${countryCode} ${cleanPhoneDigits}`,
+          },
+          shippingAddress: {
+            line1: line1.trim(),
+            line2: line2.trim() || undefined,
+            city: city.trim(),
+            state: stateName.trim(),
+            pincode: pincode.replace(/\D/g, ''),
+          },
+          notes: notes.trim() || undefined,
+          mode: isBuyNowMode && buyNowItem ? 'buy-now' : 'cart',
+          status: 'Confirmed',
+          estimatedDeliveryLabel:
+            deliveryOption === 'express'
+              ? 'Simulated Estimate: 1–2 Business Days'
+              : 'Simulated Estimate: 3–5 Business Days',
+          isDemo: true,
+        };
+
+        setLastOrder(order);
+        addCustomerOrder(order);
+
+        if (isBuyNowMode && buyNowItem) {
+          clearBuyNowItem();
+        } else {
+          clearCart();
+        }
+
+        navigate('/order-success', { state: { order }, replace: true });
+      } catch {
+        submittedRef.current = false;
+        setIsSubmitting(false);
+        setSubmissionError(
+          'Unable to complete your order right now. Please verify your details and try again.'
+        );
+      }
+    }, 450);
   };
 
   if (checkoutItems.length === 0) {
@@ -211,12 +369,12 @@ export default function CheckoutPage() {
           <div className="mx-auto max-w-lg bg-white border border-border rounded-[4px] p-8 sm:p-12">
             <h1 className="font-serif text-3xl font-medium text-ink">No items to checkout</h1>
             <p className="mt-2 font-sans text-sm text-ink-secondary">
-              Add pieces to your shopping bag or select Buy Now on any product to preview the demo
-              checkout flow.
+              Add handcrafted pieces to your shopping bag or select Buy Now on any silhouette to
+              begin checkout.
             </p>
             <div className="mt-6 flex justify-center gap-3">
               <Button asChild variant="primary">
-                <Link to="/shop">Explore Catalog</Link>
+                <Link to="/shop">Explore Collection</Link>
               </Button>
               <Button asChild variant="outline">
                 <Link to="/cart">View Bag</Link>
@@ -229,400 +387,630 @@ export default function CheckoutPage() {
   }
 
   return (
-    <section className="py-8 sm:py-12 bg-ivory pb-24 lg:pb-14">
+    <section className="py-7 sm:py-11 bg-ivory pb-24 lg:pb-16 min-h-screen">
       <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
+        {/* A. Refined Checkout Header */}
         <Breadcrumb
-          items={[{ label: 'Shopping Bag', to: '/cart' }, { label: 'Demo Checkout' }]}
+          items={[{ label: 'Shopping Bag', to: '/cart' }, { label: 'Checkout' }]}
         />
 
-        {/* Demo Notice Banner */}
-        <div className="mb-6 rounded-[4px] border border-brand-green/30 bg-white px-4 py-3 flex items-start gap-3">
-          <Info className="w-4 h-4 text-brand-green shrink-0 mt-0.5" />
-          <div className="font-sans text-xs sm:text-sm text-ink">
-            <span className="font-semibold text-brand-green">Interactive Client Demonstration:</span>{' '}
-            This single-page guest checkout simulates order placement locally. No real payments are
-            processed and no card or UPI credentials are collected.
-            {isBuyNowMode && cartItems.length > 0 && (
-              <span className="block mt-1 text-xs text-ink-secondary">
-                Express Buy Now mode active — your {cartItems.length} existing bag{' '}
-                {cartItems.length === 1 ? 'item remains' : 'items remain'} safely saved in your
-                shopping bag.
-              </span>
-            )}
+        <motion.header
+          initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: reducedMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
+          className="mt-3 mb-7 flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-6"
+        >
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-brand-green font-sans text-[11px] font-medium uppercase tracking-[0.16em]">
+              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Secure Boutique Checkout</span>
+            </div>
+            <h1 className="mt-1.5 font-serif text-[32px] sm:text-[42px] font-medium leading-[1.08] text-ink">
+              Complete Your Order
+            </h1>
+            <p className="mt-1.5 font-sans text-sm text-ink-secondary">
+              A few details away from your next favourite ensemble.
+            </p>
           </div>
+
+          <div className="rounded-[4px] border border-brand-green/25 bg-white px-3.5 py-2.5 flex items-start gap-2.5 sm:max-w-xs">
+            <Info className="w-4 h-4 text-brand-green shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="font-sans text-[11px] leading-relaxed text-ink-secondary">
+              <strong className="text-ink">Client Demo Checkout:</strong> Order placement is
+              simulated locally with zero real charges.
+            </p>
+          </div>
+        </motion.header>
+
+        {isBuyNowMode && cartItems.length > 0 && (
+          <div className="mb-6 rounded-[4px] border border-border bg-white px-4 py-2.5 flex items-center gap-2 font-sans text-xs text-ink-secondary">
+            <Sparkles className="w-3.5 h-3.5 text-brand-secondary shrink-0" aria-hidden="true" />
+            <span>
+              Express Buy Now mode active — your {cartItems.length} existing bag{' '}
+              {cartItems.length === 1 ? 'item remains' : 'items remain'} safely saved in your
+              shopping bag.
+            </span>
+          </div>
+        )}
+
+        {/* B. Multi-Step Progress Indicator */}
+        <div className="mb-7">
+          <CheckoutStepper
+            steps={CHECKOUT_STEPS}
+            currentStep={currentStep}
+            maxCompletedStep={maxCompletedStep}
+            onSelectStep={goToStep}
+          />
         </div>
 
-        <h1 className="font-serif text-[30px] sm:text-[40px] font-medium leading-[1.1] text-ink mb-6">
-          Guest Checkout
-        </h1>
-
+        {/* Main Two-Column Checkout Grid */}
         <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-8 space-y-6">
-            {/* Contact Information */}
-            <div className="bg-white border border-border rounded-[4px] p-5 sm:p-6 space-y-4">
-              <h2 className="font-serif text-2xl font-medium text-ink">1. Contact Information</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="sm:col-span-2">
-                  <label htmlFor="chk-name" className="block font-sans text-xs font-medium text-ink mb-1.5">
-                    Full Name *
-                  </label>
-                  <input
-                    id="chk-name"
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Ananya Sharma"
-                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
-                  />
-                  {errors.fullName && (
-                    <p className="mt-1 font-sans text-xs text-red-700">{errors.fullName}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label htmlFor="chk-email" className="block font-sans text-xs font-medium text-ink mb-1.5">
-                    Email Address *
-                  </label>
-                  <input
-                    id="chk-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="ananya@example.com"
-                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
-                  />
-                  {errors.email && (
-                    <p className="mt-1 font-sans text-xs text-red-700">{errors.email}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label htmlFor="chk-phone" className="block font-sans text-xs font-medium text-ink mb-1.5">
-                    Mobile Number (10 digits) *
-                  </label>
-                  <input
-                    id="chk-phone"
-                    type="tel"
-                    inputMode="numeric"
-                    maxLength={10}
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-                    placeholder="9820000000"
-                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
-                  />
-                  {errors.phone && (
-                    <p className="mt-1 font-sans text-xs text-red-700">{errors.phone}</p>
-                  )}
-                </div>
-              </div>
+          {/* Left Multi-Step Column */}
+          <div ref={stepCardRef} className="lg:col-span-7 xl:col-span-8 space-y-5 min-w-0">
+            {/* Mobile Compact Summary Bar sits at top on mobile screens */}
+            <div className="lg:hidden">
+              <CheckoutOrderSummary
+                items={checkoutItems}
+                subtotal={subtotal}
+                catalogDiscount={catalogDiscount}
+                couponCode={couponInput}
+                appliedCoupon={appliedCoupon}
+                couponDiscount={couponDiscount}
+                couponMessage={couponMessage}
+                shippingFee={shippingFee}
+                total={total}
+                isBuyNowMode={isBuyNowMode}
+                onUpdateQuantity={updateQuantity}
+                onCouponInputChange={setCouponInput}
+                onApplyCoupon={handleApplyCoupon}
+                onRemoveCoupon={() => {
+                  setAppliedCoupon(null);
+                  setCouponInput('');
+                  setCouponMessage(null);
+                }}
+              />
             </div>
 
-            {/* Shipping Address */}
-            <div className="bg-white border border-border rounded-[4px] p-5 sm:p-6 space-y-4">
-              <h2 className="font-serif text-2xl font-medium text-ink">2. Shipping Address</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="sm:col-span-2">
-                  <label htmlFor="chk-line1" className="block font-sans text-xs font-medium text-ink mb-1.5">
-                    Address Line 1 *
-                  </label>
-                  <input
-                    id="chk-line1"
-                    type="text"
-                    value={line1}
-                    onChange={(e) => setLine1(e.target.value)}
-                    placeholder="Flat / House No., Building, Street"
-                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
-                  />
-                  {errors.line1 && (
-                    <p className="mt-1 font-sans text-xs text-red-700">{errors.line1}</p>
-                  )}
-                </div>
+            <AnimatePresence mode="wait" initial={false}>
+              {currentStep === 0 && (
+                <motion.div
+                  key="step-contact"
+                  initial={
+                    reducedMotion
+                      ? false
+                      : { opacity: 0, x: stepDirection * 18 }
+                  }
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={
+                    reducedMotion
+                      ? undefined
+                      : { opacity: 0, x: stepDirection * -18 }
+                  }
+                  transition={{ duration: reducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="bg-white border border-border rounded-[4px] p-5 sm:p-7 space-y-6"
+                >
+                  <div className="border-b border-border pb-4">
+                    <h2 className="font-serif text-2xl sm:text-[28px] font-medium text-ink">
+                      01. Contact Information
+                    </h2>
+                    <p className="mt-1 font-sans text-xs sm:text-sm text-ink-secondary">
+                      Where should we send your order updates?
+                    </p>
+                  </div>
 
-                <div className="sm:col-span-2">
-                  <label htmlFor="chk-line2" className="block font-sans text-xs font-medium text-ink mb-1.5">
-                    Apartment / Landmark (Optional)
-                  </label>
-                  <input
-                    id="chk-line2"
-                    type="text"
-                    value={line2}
-                    onChange={(e) => setLine2(e.target.value)}
-                    placeholder="Near Heritage Square"
-                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
-                  />
-                </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FloatingInput
+                      id="chk-name"
+                      label="Full Name"
+                      type="text"
+                      autoComplete="name"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      error={contactErrors.fullName}
+                      isValid={isNameValid}
+                      showValidation={step1Submitted}
+                      containerClassName="sm:col-span-2"
+                    />
 
-                <div>
-                  <label htmlFor="chk-city" className="block font-sans text-xs font-medium text-ink mb-1.5">
-                    City *
-                  </label>
-                  <input
-                    id="chk-city"
-                    type="text"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    placeholder="Mumbai"
-                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
-                  />
-                  {errors.city && (
-                    <p className="mt-1 font-sans text-xs text-red-700">{errors.city}</p>
-                  )}
-                </div>
+                    <FloatingInput
+                      id="chk-email"
+                      label="Email Address"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      error={contactErrors.email}
+                      isValid={isEmailValid}
+                      showValidation={step1Submitted}
+                    />
 
-                <div>
-                  <label htmlFor="chk-state" className="block font-sans text-xs font-medium text-ink mb-1.5">
-                    State *
-                  </label>
-                  <input
-                    id="chk-state"
-                    type="text"
-                    value={stateName}
-                    onChange={(e) => setStateName(e.target.value)}
-                    placeholder="Maharashtra"
-                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
-                  />
-                  {errors.state && (
-                    <p className="mt-1 font-sans text-xs text-red-700">{errors.state}</p>
-                  )}
-                </div>
+                    <FloatingInput
+                      id="chk-phone"
+                      label="Mobile Number"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      required
+                      maxLength={countryCode === '+91' ? 10 : 12}
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                      error={contactErrors.phone}
+                      isValid={isPhoneValid}
+                      showValidation={step1Submitted}
+                      prefixNode={
+                        <select
+                          aria-label="Country Code"
+                          value={countryCode}
+                          onChange={(e) => setCountryCode(e.target.value)}
+                          className="bg-transparent font-sans text-xs font-semibold text-ink focus:outline-none cursor-pointer pr-1"
+                        >
+                          {COUNTRY_CODES.map((c) => (
+                            <option key={c.code} value={c.code}>
+                              {c.label}
+                            </option>
+                          ))}
+                        </select>
+                      }
+                    />
+                  </div>
 
-                <div>
-                  <label htmlFor="chk-pin" className="block font-sans text-xs font-medium text-ink mb-1.5">
-                    PIN Code (6 digits) *
-                  </label>
-                  <input
-                    id="chk-pin"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={pincode}
-                    onChange={(e) => setPincode(e.target.value.replace(/\D/g, ''))}
-                    placeholder="400001"
-                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
-                  />
-                  {errors.pincode && (
-                    <p className="mt-1 font-sans text-xs text-red-700">{errors.pincode}</p>
-                  )}
-                </div>
-              </div>
+                  <div className="pt-2 flex justify-end">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="lg"
+                      onClick={handleNextFromContact}
+                      className="w-full sm:w-auto min-w-[210px]"
+                    >
+                      <span>Continue to Delivery</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </motion.div>
+              )}
 
-              {/* Billing Address Toggle */}
-              <div className="pt-2 border-t border-border">
-                <label className="flex items-center gap-2.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={sameAsShipping}
-                    onChange={(e) => setSameAsShipping(e.target.checked)}
-                    className="h-4 w-4 rounded border-border accent-brand-green"
-                  />
-                  <span className="font-sans text-sm text-ink">
-                    Billing address is the same as shipping address
-                  </span>
-                </label>
-
-                {!sameAsShipping && (
-                  <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="sm:col-span-3">
-                      <label htmlFor="chk-bill-line1" className="block font-sans text-xs font-medium text-ink mb-1">
-                        Billing Street Address *
-                      </label>
-                      <input
-                        id="chk-bill-line1"
-                        type="text"
-                        value={billingLine1}
-                        onChange={(e) => setBillingLine1(e.target.value)}
-                        className="w-full h-10 px-3 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
-                      />
-                      {errors.billingLine1 && (
-                        <p className="mt-1 font-sans text-xs text-red-700">{errors.billingLine1}</p>
-                      )}
+              {currentStep === 1 && (
+                <motion.div
+                  key="step-delivery"
+                  initial={
+                    reducedMotion
+                      ? false
+                      : { opacity: 0, x: stepDirection * 18 }
+                  }
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={
+                    reducedMotion
+                      ? undefined
+                      : { opacity: 0, x: stepDirection * -18 }
+                  }
+                  transition={{ duration: reducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="space-y-6"
+                >
+                  {/* Section 02 — Shipping Address */}
+                  <div className="bg-white border border-border rounded-[4px] p-5 sm:p-7 space-y-5">
+                    <div className="border-b border-border pb-4">
+                      <h2 className="font-serif text-2xl sm:text-[28px] font-medium text-ink">
+                        02. Shipping Address
+                      </h2>
+                      <p className="mt-1 font-sans text-xs sm:text-sm text-ink-secondary">
+                        Where would you like your order delivered?
+                      </p>
                     </div>
-                    <div className="sm:col-span-2">
-                      <label htmlFor="chk-bill-city" className="block font-sans text-xs font-medium text-ink mb-1">
-                        Billing City *
-                      </label>
-                      <input
-                        id="chk-bill-city"
-                        type="text"
-                        value={billingCity}
-                        onChange={(e) => setBillingCity(e.target.value)}
-                        className="w-full h-10 px-3 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
+
+                    {isAuthenticated && addresses.length > 0 && (
+                      <AddressSelectionCards
+                        addresses={addresses}
+                        selectedAddressId={selectedAddressId}
+                        onSelectAddress={handleSelectSavedAddress}
+                        onSelectNew={handleSelectNewAddress}
                       />
-                      {errors.billingCity && (
-                        <p className="mt-1 font-sans text-xs text-red-700">{errors.billingCity}</p>
-                      )}
-                    </div>
-                    <div>
-                      <label htmlFor="chk-bill-pin" className="block font-sans text-xs font-medium text-ink mb-1">
-                        Billing PIN *
-                      </label>
-                      <input
-                        id="chk-bill-pin"
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <FloatingInput
+                        id="chk-line1"
+                        label="Address Line 1"
                         type="text"
+                        autoComplete="address-line1"
+                        required
+                        value={line1}
+                        onChange={(e) => {
+                          setSelectedAddressId('new');
+                          setLine1(e.target.value);
+                        }}
+                        error={shippingErrors.line1}
+                        isValid={isLine1Valid}
+                        showValidation={step2Submitted}
+                        containerClassName="sm:col-span-2"
+                      />
+
+                      <FloatingInput
+                        id="chk-line2"
+                        label="Apartment / Landmark (Optional)"
+                        type="text"
+                        autoComplete="address-line2"
+                        value={line2}
+                        onChange={(e) => setLine2(e.target.value)}
+                        isValid={line2.trim().length > 0}
+                        containerClassName="sm:col-span-2"
+                      />
+
+                      <FloatingInput
+                        id="chk-city"
+                        label="City"
+                        type="text"
+                        autoComplete="address-level2"
+                        required
+                        value={city}
+                        onChange={(e) => {
+                          setSelectedAddressId('new');
+                          setCity(e.target.value);
+                        }}
+                        error={shippingErrors.city}
+                        isValid={isCityValid}
+                        showValidation={step2Submitted}
+                      />
+
+                      <FloatingInput
+                        id="chk-state"
+                        label="State"
+                        type="text"
+                        autoComplete="address-level1"
+                        required
+                        value={stateName}
+                        onChange={(e) => {
+                          setSelectedAddressId('new');
+                          setStateName(e.target.value);
+                        }}
+                        error={shippingErrors.state}
+                        isValid={isStateValid}
+                        showValidation={step2Submitted}
+                      />
+
+                      <FloatingInput
+                        id="chk-pin"
+                        label="PIN Code"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="postal-code"
                         maxLength={6}
-                        value={billingPincode}
-                        onChange={(e) => setBillingPincode(e.target.value.replace(/\D/g, ''))}
-                        className="w-full h-10 px-3 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
+                        required
+                        value={pincode}
+                        onChange={(e) => {
+                          setSelectedAddressId('new');
+                          setPincode(e.target.value.replace(/\D/g, ''));
+                        }}
+                        error={shippingErrors.pincode}
+                        isValid={isPinValid}
+                        showValidation={step2Submitted}
                       />
-                      {errors.billingPincode && (
-                        <p className="mt-1 font-sans text-xs text-red-700">
-                          {errors.billingPincode}
-                        </p>
-                      )}
+
+                      <FloatingInput
+                        id="chk-country"
+                        label="Country"
+                        type="text"
+                        autoComplete="country-name"
+                        required
+                        value={country}
+                        onChange={(e) => setCountry(e.target.value)}
+                        error={shippingErrors.country}
+                        isValid={isCountryValid}
+                        showValidation={step2Submitted}
+                      />
+                    </div>
+
+                    {/* Animated Billing Address Toggle */}
+                    <div className="pt-3 border-t border-border">
+                      <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={sameAsShipping}
+                          onChange={(e) => setSameAsShipping(e.target.checked)}
+                          className="h-4 w-4 rounded border-border accent-brand-green cursor-pointer"
+                        />
+                        <span className="font-sans text-sm text-ink">
+                          Billing address is the same as shipping address
+                        </span>
+                      </label>
+
+                      <AnimatePresence initial={false}>
+                        {!sameAsShipping && (
+                          <motion.div
+                            initial={reducedMotion ? false : { height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={reducedMotion ? undefined : { height: 0, opacity: 0 }}
+                            transition={{
+                              duration: reducedMotion ? 0 : 0.25,
+                              ease: [0.22, 1, 0.36, 1],
+                            }}
+                            className="overflow-hidden"
+                          >
+                            <div className="mt-4 pt-4 border-t border-border/60 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                              <FloatingInput
+                                id="chk-bill-line1"
+                                label="Billing Street Address"
+                                type="text"
+                                required
+                                value={billingLine1}
+                                onChange={(e) => setBillingLine1(e.target.value)}
+                                error={shippingErrors.billingLine1}
+                                isValid={billingLine1.trim().length >= 5}
+                                showValidation={step2Submitted}
+                                containerClassName="sm:col-span-3"
+                              />
+                              <FloatingInput
+                                id="chk-bill-city"
+                                label="Billing City"
+                                type="text"
+                                required
+                                value={billingCity}
+                                onChange={(e) => setBillingCity(e.target.value)}
+                                error={shippingErrors.billingCity}
+                                isValid={billingCity.trim().length >= 2}
+                                showValidation={step2Submitted}
+                                containerClassName="sm:col-span-2"
+                              />
+                              <FloatingInput
+                                id="chk-bill-pin"
+                                label="Billing PIN"
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={6}
+                                required
+                                value={billingPincode}
+                                onChange={(e) =>
+                                  setBillingPincode(e.target.value.replace(/\D/g, ''))
+                                }
+                                error={shippingErrors.billingPincode}
+                                isValid={billingPincode.replace(/\D/g, '').length === 6}
+                                showValidation={step2Submitted}
+                              />
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
                   </div>
-                )}
-              </div>
-            </div>
 
-            {/* Delivery Options */}
-            <div className="bg-white border border-border rounded-[4px] p-5 sm:p-6 space-y-4">
-              <h2 className="font-serif text-2xl font-medium text-ink">3. Delivery Option (Demo)</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setDeliveryOption('standard')}
-                  className={cn(
-                    'p-4 rounded-[4px] border text-left transition-colors',
-                    deliveryOption === 'standard'
-                      ? 'border-brand-green bg-ivory/70'
-                      : 'border-border bg-white hover:border-brand-muted'
-                  )}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-sans text-sm font-semibold text-ink flex items-center gap-2">
-                      <Truck className="w-4 h-4 text-brand-green" />
-                      Standard Dispatch
-                    </span>
-                    <span className="font-sans text-xs font-semibold text-brand-green">
-                      {subtotal >= FREE_SHIPPING_THRESHOLD ? 'Complimentary' : formatPrice(150)}
-                    </span>
+                  {/* Section 03 — Delivery Options */}
+                  <div className="bg-white border border-border rounded-[4px] p-5 sm:p-7 space-y-4">
+                    <div className="border-b border-border pb-4">
+                      <h2 className="font-serif text-2xl sm:text-[28px] font-medium text-ink">
+                        03. Delivery Options
+                      </h2>
+                      <p className="mt-1 font-sans text-xs sm:text-sm text-ink-secondary">
+                        Choose how you'd like your order delivered.
+                      </p>
+                    </div>
+
+                    <div role="radiogroup" aria-label="Delivery options" className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <CheckoutRadioCard
+                        name="deliveryOption"
+                        selected={deliveryOption === 'standard'}
+                        onSelect={() => setDeliveryOption('standard')}
+                        title="Standard Dispatch"
+                        priceLabel={
+                          subtotal >= FREE_SHIPPING_THRESHOLD
+                            ? 'Complimentary'
+                            : formatPrice(150)
+                        }
+                        priceHighlight={subtotal >= FREE_SHIPPING_THRESHOLD}
+                        icon={<Truck className="w-4 h-4" aria-hidden="true" />}
+                        description="Pan-India courier coordination. Estimated timeline: 3–5 business days (simulated)."
+                      />
+
+                      <CheckoutRadioCard
+                        name="deliveryOption"
+                        selected={deliveryOption === 'express'}
+                        onSelect={() => setDeliveryOption('express')}
+                        title="Express Priority"
+                        priceLabel={formatPrice(299)}
+                        icon={<Sparkles className="w-4 h-4" aria-hidden="true" />}
+                        description="Priority atelier packing & dispatch handling. Estimated timeline: 1–2 business days (simulated)."
+                      />
+                    </div>
                   </div>
-                  <p className="mt-1 font-sans text-xs text-ink-secondary">
-                    Pan-India courier coordination (simulated timeline for demo)
-                  </p>
-                </button>
 
-                <button
-                  type="button"
-                  onClick={() => setDeliveryOption('express')}
-                  className={cn(
-                    'p-4 rounded-[4px] border text-left transition-colors',
-                    deliveryOption === 'express'
-                      ? 'border-brand-green bg-ivory/70'
-                      : 'border-border bg-white hover:border-brand-muted'
-                  )}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-sans text-sm font-semibold text-ink flex items-center gap-2">
-                      <Truck className="w-4 h-4 text-brand-green" />
-                      Express Priority
-                    </span>
-                    <span className="font-sans text-xs font-semibold text-ink">
-                      {formatPrice(299)}
-                    </span>
+                  <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="lg"
+                      onClick={() => goToStep(0)}
+                    >
+                      Back to Contact
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="lg"
+                      onClick={handleNextFromDelivery}
+                      className="w-full sm:w-auto min-w-[210px]"
+                    >
+                      <span>Continue to Payment</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </Button>
                   </div>
-                  <p className="mt-1 font-sans text-xs text-ink-secondary">
-                    Priority atelier packing & dispatch handling (demo option)
-                  </p>
-                </button>
-              </div>
-            </div>
+                </motion.div>
+              )}
 
-            {/* Payment Option & Order Notes */}
-            <div className="bg-white border border-border rounded-[4px] p-5 sm:p-6 space-y-4">
-              <h2 className="font-serif text-2xl font-medium text-ink">4. Payment Method (Demo)</h2>
-              <div className="space-y-3">
-                <label
-                  className={cn(
-                    'flex items-start gap-3 p-4 rounded-[4px] border cursor-pointer transition-colors',
-                    paymentMethod === 'cod'
-                      ? 'border-brand-green bg-ivory/70'
-                      : 'border-border bg-white'
-                  )}
+              {currentStep === 2 && (
+                <motion.div
+                  key="step-payment"
+                  initial={
+                    reducedMotion
+                      ? false
+                      : { opacity: 0, x: stepDirection * 18 }
+                  }
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={
+                    reducedMotion
+                      ? undefined
+                      : { opacity: 0, x: stepDirection * -18 }
+                  }
+                  transition={{ duration: reducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="bg-white border border-border rounded-[4px] p-5 sm:p-7 space-y-6"
                 >
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    checked={paymentMethod === 'cod'}
-                    onChange={() => setPaymentMethod('cod')}
-                    className="mt-1 accent-brand-green"
+                  <div className="border-b border-border pb-4">
+                    <h2 className="font-serif text-2xl sm:text-[28px] font-medium text-ink">
+                      04. Payment Method
+                    </h2>
+                    <p className="mt-1 font-sans text-xs sm:text-sm text-ink-secondary">
+                      Choose your preferred payment method.
+                    </p>
+                  </div>
+
+                  <div role="radiogroup" aria-label="Payment method" className="space-y-3.5">
+                    <CheckoutRadioCard
+                      name="paymentMethod"
+                      selected={paymentMethod === 'cod'}
+                      onSelect={() => setPaymentMethod('cod')}
+                      title="Cash on Delivery"
+                      badgeText="Demo Simulation"
+                      icon={<Banknote className="w-4 h-4" aria-hidden="true" />}
+                      description="Settle upon doorstep delivery. Continues directly through the local demonstration order flow."
+                    />
+
+                    <CheckoutRadioCard
+                      name="paymentMethod"
+                      selected={paymentMethod === 'online-demo'}
+                      onSelect={() => setPaymentMethod('online-demo')}
+                      title="UPI & Online Payment"
+                      badgeText="Simulated Demo"
+                      icon={<Smartphone className="w-4 h-4" aria-hidden="true" />}
+                      description="Simulates an instant digital payment confirmation without requesting card or UPI credentials."
+                    />
+                  </div>
+
+                  {/* Special Instructions */}
+                  <div className="pt-4 border-t border-border space-y-2">
+                    <label
+                      htmlFor="chk-notes"
+                      className="block font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink"
+                    >
+                      Special Instructions{' '}
+                      <span className="font-normal text-ink-secondary normal-case tracking-normal">
+                        (Optional)
+                      </span>
+                    </label>
+                    <textarea
+                      id="chk-notes"
+                      rows={3}
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Any delivery preferences or special instructions?"
+                      className="w-full p-3.5 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm text-ink placeholder:text-ink-secondary focus:outline-none focus:border-brand-green transition-colors"
+                    />
+                  </div>
+
+                  <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="lg"
+                      onClick={() => goToStep(1)}
+                    >
+                      Back to Delivery
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="lg"
+                      onClick={handleNextFromPayment}
+                      className="w-full sm:w-auto min-w-[210px]"
+                    >
+                      <span>Review Order</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </motion.div>
+              )}
+
+              {currentStep === 3 && (
+                <motion.div
+                  key="step-review"
+                  initial={
+                    reducedMotion
+                      ? false
+                      : { opacity: 0, x: stepDirection * 18 }
+                  }
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={
+                    reducedMotion
+                      ? undefined
+                      : { opacity: 0, x: stepDirection * -18 }
+                  }
+                  transition={{ duration: reducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <CheckoutReviewStep
+                    contact={{
+                      fullName: fullName.trim(),
+                      email: email.trim(),
+                      countryCode,
+                      phone: cleanPhoneDigits,
+                    }}
+                    shipping={{
+                      line1: line1.trim(),
+                      line2: line2.trim() || undefined,
+                      city: city.trim(),
+                      state: stateName.trim(),
+                      pincode: pincode.replace(/\D/g, ''),
+                      country: country.trim(),
+                      sameAsShipping,
+                      billingLine1: billingLine1.trim() || undefined,
+                      billingCity: billingCity.trim() || undefined,
+                      billingPincode: billingPincode.replace(/\D/g, '') || undefined,
+                    }}
+                    deliveryOption={deliveryOption}
+                    shippingFee={shippingFee}
+                    paymentMethod={paymentMethod}
+                    notes={notes.trim() || undefined}
+                    items={checkoutItems}
+                    total={total}
+                    isSubmitting={isSubmitting}
+                    submissionError={submissionError}
+                    onEditStep={goToStep}
+                    onBack={() => goToStep(2)}
                   />
-                  <div>
-                    <p className="font-sans text-sm font-semibold text-ink">
-                      Cash on Delivery (Simulated)
-                    </p>
-                    <p className="font-sans text-xs text-ink-secondary mt-0.5">
-                      Confirm demo order without entering online payment details.
-                    </p>
-                  </div>
-                </label>
-
-                <label
-                  className={cn(
-                    'flex items-start gap-3 p-4 rounded-[4px] border cursor-pointer transition-colors',
-                    paymentMethod === 'online-demo'
-                      ? 'border-brand-green bg-ivory/70'
-                      : 'border-border bg-white'
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    checked={paymentMethod === 'online-demo'}
-                    onChange={() => setPaymentMethod('online-demo')}
-                    className="mt-1 accent-brand-green"
-                  />
-                  <div>
-                    <p className="font-sans text-sm font-semibold text-ink flex items-center gap-1.5">
-                      <span>Simulated Online Payment (UPI / Razorpay Demo)</span>
-                      <ShieldCheck className="w-4 h-4 text-brand-green" />
-                    </p>
-                    <p className="font-sans text-xs text-ink-secondary mt-0.5">
-                      Simulates an instant digital payment confirmation. No card or UPI inputs are
-                      requested.
-                    </p>
-                  </div>
-                </label>
-              </div>
-
-              <div className="pt-2">
-                <label htmlFor="chk-notes" className="block font-sans text-xs font-medium text-ink mb-1.5">
-                  Order or Tailoring Notes (Optional)
-                </label>
-                <textarea
-                  id="chk-notes"
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Gift note or delivery instruction..."
-                  className="w-full p-3 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
-                />
-              </div>
-            </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
-          {/* Order Summary Sidebar */}
-          <div className="lg:col-span-4">
-            <CheckoutOrderSummary
-              items={checkoutItems}
-              subtotal={subtotal}
-              catalogDiscount={catalogDiscount}
-              couponCode={couponInput}
-              appliedCoupon={appliedCoupon}
-              couponDiscount={couponDiscount}
-              couponMessage={couponMessage}
-              shippingFee={shippingFee}
-              total={total}
-              isSubmitting={isSubmitting}
-              onCouponInputChange={setCouponInput}
-              onApplyCoupon={handleApplyCoupon}
-              onRemoveCoupon={() => {
-                setAppliedCoupon(null);
-                setCouponInput('');
-                setCouponMessage(null);
+          {/* Desktop Right Sticky Order Summary Column */}
+          <div className="hidden lg:block lg:col-span-5 xl:col-span-4">
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: reducedMotion ? 0 : 0.45,
+                delay: reducedMotion ? 0 : 0.1,
+                ease: [0.22, 1, 0.36, 1],
               }}
-            />
+            >
+              <CheckoutOrderSummary
+                items={checkoutItems}
+                subtotal={subtotal}
+                catalogDiscount={catalogDiscount}
+                couponCode={couponInput}
+                appliedCoupon={appliedCoupon}
+                couponDiscount={couponDiscount}
+                couponMessage={couponMessage}
+                shippingFee={shippingFee}
+                total={total}
+                isBuyNowMode={isBuyNowMode}
+                onUpdateQuantity={updateQuantity}
+                onCouponInputChange={setCouponInput}
+                onApplyCoupon={handleApplyCoupon}
+                onRemoveCoupon={() => {
+                  setAppliedCoupon(null);
+                  setCouponInput('');
+                  setCouponMessage(null);
+                }}
+              />
+            </motion.div>
           </div>
         </form>
       </div>

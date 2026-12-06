@@ -9,8 +9,11 @@ export function WhatsAppButton({
   message = 'Hello Smart Fashion Stores, I would like styling and product assistance.',
 }: WhatsAppButtonProps) {
   const { pathname } = useLocation();
+  const isCheckout = pathname.startsWith('/checkout');
   const hideOnMobileStickyPages =
-    pathname.startsWith('/product/') || pathname.startsWith('/checkout');
+    pathname.startsWith('/product/') || isCheckout;
+
+  if (isCheckout) return null;
 
   const whatsappUrl = `https://wa.me/919820000000?text=${encodeURIComponent(message)}`;
 
