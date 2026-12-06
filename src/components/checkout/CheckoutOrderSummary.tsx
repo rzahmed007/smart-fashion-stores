@@ -16,8 +16,10 @@ interface CheckoutOrderSummaryProps {
   couponDiscount: number;
   couponMessage: string | null;
   shippingFee: number;
+  taxAmount?: number;
   total: number;
   isSubmitting?: boolean;
+  hideSubmitButton?: boolean;
   isBuyNowMode?: boolean;
   onUpdateQuantity?: (itemId: string, quantity: number) => void;
   onCouponInputChange: (value: string) => void;
@@ -34,8 +36,10 @@ function SummaryBody({
   couponDiscount,
   couponMessage,
   shippingFee,
+  taxAmount = 0,
   total,
   isSubmitting = false,
+  hideSubmitButton = false,
   isBuyNowMode = false,
   onUpdateQuantity,
   onCouponInputChange,
@@ -207,8 +211,10 @@ function SummaryBody({
         </div>
 
         <div className="flex justify-between text-xs text-ink-secondary">
-          <span>Taxes</span>
-          <span>Inclusive of all taxes</span>
+          <span>Applicable Taxes</span>
+          <span className={taxAmount > 0 ? 'text-ink tabular-nums font-medium' : undefined}>
+            {taxAmount > 0 ? formatPrice(taxAmount) : 'Inclusive of all taxes'}
+          </span>
         </div>
 
         <div className="flex justify-between items-baseline pt-3.5 border-t border-border text-ink">
@@ -219,18 +225,20 @@ function SummaryBody({
         </div>
       </div>
 
-      <Button
-        type="submit"
-        variant="primary"
-        size="lg"
-        disabled={isSubmitting}
-        className="w-full h-12"
-      >
-        {isSubmitting ? 'Placing Order...' : `Place Order · ${formatPrice(total)}`}
-      </Button>
+      {!hideSubmitButton && (
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          disabled={isSubmitting}
+          className="w-full h-12"
+        >
+          {isSubmitting ? 'Processing Order...' : `Place Order · ${formatPrice(total)}`}
+        </Button>
+      )}
 
       <p className="font-sans text-[11px] text-center text-ink-secondary leading-relaxed">
-        Your order is processed securely through WooCommerce.
+        Your order details and totals are synced directly with your shopping bag.
       </p>
     </div>
   );
@@ -309,7 +317,7 @@ export function CheckoutOrderSummary(props: CheckoutOrderSummaryProps) {
 
         <div className="pt-3 border-t border-border/70 flex items-center gap-2 font-sans text-[11px] text-ink-secondary">
           <ShieldCheck className="w-4 h-4 text-brand-green shrink-0" aria-hidden="true" />
-          <span>Client demo checkout — totals & variants synced live with your bag.</span>
+          <span>Secure checkout · Itemized pricing synced live with your bag.</span>
         </div>
       </aside>
     </>

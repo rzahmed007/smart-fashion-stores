@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -29,6 +29,7 @@ export function ProductImageLightbox({
 }: ProductImageLightboxProps) {
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [isZoomed, setIsZoomed] = useState(false);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const safeImages = images.length > 0 ? images : ['/images/hero-1.jpg'];
   const clampedIdx = Math.min(Math.max(0, activeIndex), safeImages.length - 1);
@@ -119,6 +120,23 @@ export function ProductImageLightbox({
           {/* Center Canvas */}
           <div
             className="relative flex-1 flex items-center justify-center p-4 sm:p-8 overflow-hidden"
+            onTouchStart={(e) => {
+              if (isZoomed) return;
+              const t = e.touches[0];
+              if (t) touchStartRef.current = { x: t.clientX, y: t.clientY };
+            }}
+            onTouchEnd={(e) => {
+              if (isZoomed || !touchStartRef.current || safeImages.length <= 1) return;
+              const t = e.changedTouches[0];
+              if (!t) return;
+              const dx = t.clientX - touchStartRef.current.x;
+              const dy = t.clientY - touchStartRef.current.y;
+              touchStartRef.current = null;
+              if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+                if (dx < 0) onChangeIndex((clampedIdx + 1) % safeImages.length);
+                else onChangeIndex((clampedIdx - 1 + safeImages.length) % safeImages.length);
+              }
+            }}
             onClick={(e) => {
               if (e.target === e.currentTarget) onClose();
             }}

@@ -92,6 +92,7 @@ export default function ProductDetailsPage() {
   const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 50 });
   const [quantity, setQuantity] = useState(1);
   const [variantError, setVariantError] = useState<string | null>(null);
+  const [isAddingToBag, setIsAddingToBag] = useState(false);
   const [addedFeedback, setAddedFeedback] = useState(false);
   const [sizeChartOpen, setSizeChartOpen] = useState(false);
   const [pincode, setPincode] = useState('');
@@ -171,7 +172,8 @@ export default function ProductDetailsPage() {
     setQuantity((q) => Math.min(q, Math.max(1, stock)));
   };
 
-  const handleAddToBag = (buyNow = false) => {
+  const handleAddToBag = async (buyNow = false) => {
+    if (isAddingToBag) return;
     if (!selectedColor) {
       setVariantError('Please select a color variant.');
       return;
@@ -192,7 +194,17 @@ export default function ProductDetailsPage() {
       return;
     }
 
-    addItem(product, selectedColor, selectedSize, quantity);
+    setIsAddingToBag(true);
+    const ok = await addItem(product, selectedColor, selectedSize, quantity);
+    setIsAddingToBag(false);
+
+    if (!ok) {
+      setVariantError(
+        useCartStore.getState().cartError || 'Unable to add item to bag. Please try again.'
+      );
+      return;
+    }
+
     setAddedFeedback(true);
     window.setTimeout(() => {
       setAddedFeedback(false);
@@ -464,10 +476,13 @@ export default function ProductDetailsPage() {
                   type="button"
                   variant="outline"
                   size="lg"
+                  disabled={isAddingToBag}
                   onClick={() => handleAddToBag(false)}
                   className="h-12 w-full"
                 >
-                  {addedFeedback ? (
+                  {isAddingToBag ? (
+                    <span>Adding...</span>
+                  ) : addedFeedback ? (
                     <>
                       <Check className="w-4 h-4" />
                       <span>Added</span>
@@ -623,10 +638,11 @@ export default function ProductDetailsPage() {
             type="button"
             variant="outline"
             size="md"
+            disabled={isAddingToBag}
             onClick={() => handleAddToBag(false)}
             className="flex-1 h-10 text-xs"
           >
-            Add to Bag
+            {isAddingToBag ? 'Adding...' : 'Add to Bag'}
           </Button>
           <Button
             type="button"

@@ -49,6 +49,7 @@ function StaggerBlock({
 
 interface QuickShopContentProps {
   product: Product;
+  initialColor?: ColorVariant | null;
   onClose: () => void;
   onOpenCart: () => void;
   lightboxOpen: boolean;
@@ -59,6 +60,7 @@ interface QuickShopContentProps {
 
 function QuickShopContent({
   product,
+  initialColor: initialColorProp,
   onClose,
   onOpenCart,
   lightboxOpen,
@@ -69,9 +71,15 @@ function QuickShopContent({
   const navigate = useNavigate();
   const addItem = useCartStore((s) => s.addItem);
   const setBuyNowItem = useCartStore((s) => s.setBuyNowItem);
+  const addRecentlyViewed = useCartStore((s) => s.addRecentlyViewed);
+  const clearCartError = useCartStore((s) => s.clearCartError);
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
-  const initialColor = product.colors[0] ?? null;
+  const initialColor =
+    (initialColorProp &&
+      product.colors.find((c) => c.name === initialColorProp.name)) ??
+    product.colors[0] ??
+    null;
   const initialSizes = initialColor?.sizes ?? product.sizes ?? [];
   const initialInStockSizes = initialSizes.filter((s) => s.inStock && s.stockCount > 0);
   const initialSize: ProductSize | null =
@@ -91,11 +99,13 @@ function QuickShopContent({
   const timersRef = useRef<number[]>([]);
 
   useEffect(() => {
+    addRecentlyViewed(product.id);
+    clearCartError();
     return () => {
       timersRef.current.forEach((id) => window.clearTimeout(id));
       timersRef.current = [];
     };
-  }, [product.id]);
+  }, [product.id, addRecentlyViewed, clearCartError]);
 
   const activeColor = selectedColor ?? product.colors[0] ?? null;
   const activeSizes = useMemo(
@@ -202,11 +212,12 @@ function QuickShopContent({
     return { color: resolvedColor, size: resolvedSize };
   };
 
-  const handleAddToBag = () => {
+  const handleAddToBag = async () => {
     const validated = validateSelection();
     if (!validated || isAdding || isBuying) return;
 
     setError(null);
+    clearCartError();
     setIsAdding(true);
 
     const productWithVariantPricing: Product = {
@@ -216,17 +227,20 @@ function QuickShopContent({
       sizes: activeSizes,
     };
 
-    const loadTimer = window.setTimeout(() => {
-      addItem(productWithVariantPricing, validated.color, validated.size, quantity);
-      setIsAdding(false);
-      setAddedSuccess(true);
+    const ok = await addItem(productWithVariantPricing, validated.color, validated.size, quantity);
+    setIsAdding(false);
 
-      const resetTimer = window.setTimeout(() => {
-        setAddedSuccess(false);
-      }, 2200);
-      timersRef.current.push(resetTimer);
-    }, 160);
-    timersRef.current.push(loadTimer);
+    if (!ok) {
+      const storeErr = useCartStore.getState().cartError;
+      setError(storeErr || 'Unable to add item to bag. Please try again.');
+      return;
+    }
+
+    setAddedSuccess(true);
+    const resetTimer = window.setTimeout(() => {
+      setAddedSuccess(false);
+    }, 2200);
+    timersRef.current.push(resetTimer);
   };
 
   const handleBuyNow = () => {
@@ -474,21 +488,33 @@ function QuickShopContent({
  * interactive zoom/lightbox gallery, staggered product details, and mobile sticky actions.
  */
 export function QuickShopModal() {
-  const { quickShopProduct, closeQuickShop, openCart } = useUIStore();
+  const {
+    quickShopProduct,
+    quickShopInitialColor,
+    quickShopTriggerEl,
+    closeQuickShop,
+    clearQuickShopTrigger,
+    openCart,
+  } = useUIStore();
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [renderedProduct, setRenderedProduct] = useState<Product | null>(quickShopProduct);
+  const [renderedInitialColor, setRenderedInitialColor] = useState<ColorVariant | null>(
+    quickShopInitialColor
+  );
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
 
   useEffect(() => {
     if (quickShopProduct) {
       setRenderedProduct(quickShopProduct);
+      setRenderedInitialColor(quickShopInitialColor);
       setLightboxOpen(false);
       setSizeGuideOpen(false);
     }
-  }, [quickShopProduct]);
+  }, [quickShopProduct, quickShopInitialColor]);
 
   const activeProduct = quickShopProduct ?? renderedProduct;
+  const activeInitialColor = quickShopInitialColor ?? renderedInitialColor;
   const isOpen = Boolean(quickShopProduct);
 
   return (
@@ -512,6 +538,7 @@ export function QuickShopModal() {
         onExitComplete={() => {
           if (!quickShopProduct) {
             setRenderedProduct(null);
+            setRenderedInitialColor(null);
             setLightboxOpen(false);
             setSizeGuideOpen(false);
           }
@@ -554,6 +581,18 @@ export function QuickShopModal() {
                     e.preventDefault();
                   }
                 }}
+                onCloseAutoFocus={(e) => {
+                  if (quickShopTriggerEl) {
+                    e.preventDefault();
+                    const target = quickShopTriggerEl;
+                    clearQuickShopTrigger();
+                    window.requestAnimationFrame(() => {
+                      if (target.isConnected) {
+                        target.focus({ preventScroll: true });
+                      }
+                    });
+                  }
+                }}
               >
                 <motion.div
                   key={activeProduct.id}
@@ -574,8 +613,8 @@ export function QuickShopModal() {
                       ? { duration: 0 }
                       : {
                           type: 'spring',
-                          stiffness: 255,
-                          damping: 29,
+                          stiffness: 245,
+                          damping: 28,
                           mass: 0.9,
                         }
                   }
@@ -584,6 +623,7 @@ export function QuickShopModal() {
                   <QuickShopContent
                     key={activeProduct.id}
                     product={activeProduct}
+                    initialColor={activeInitialColor}
                     onClose={closeQuickShop}
                     onOpenCart={openCart}
                     lightboxOpen={lightboxOpen}

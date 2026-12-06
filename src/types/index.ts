@@ -98,6 +98,7 @@ export interface Testimonial {
 export interface CartItem {
   id: string;
   productId: string;
+  sku?: string;
   slug: string;
   name: string;
   image: string;
@@ -138,8 +139,18 @@ export interface SavedAddress {
   isDefault: boolean;
 }
 
+export interface OrderAddressFields {
+  line1: string;
+  line2?: string;
+  city: string;
+  state: string;
+  pincode: string;
+  country?: string;
+}
+
 export interface OrderSummary {
   orderId: string;
+  orderKey?: string;
   createdAt: string;
   items: CartItem[];
   subtotal: number;
@@ -147,21 +158,21 @@ export interface OrderSummary {
   couponDiscount: number;
   couponCode?: string;
   shipping: number;
+  tax?: number;
   total: number;
   paymentMethod: 'cod' | 'sfs_razorpay' | 'razorpay' | 'sfs_phonepe' | 'phonepe';
+  paymentStatus?: 'paid' | 'cod' | 'pending';
+  transactionId?: string;
   deliveryOption: 'standard' | 'express';
+  shippingMethodLabel?: string;
   customer: {
     fullName: string;
     email: string;
     phone: string;
+    countryCode?: string;
   };
-  shippingAddress: {
-    line1: string;
-    line2?: string;
-    city: string;
-    state: string;
-    pincode: string;
-  };
+  shippingAddress: OrderAddressFields;
+  billingAddress?: OrderAddressFields;
   notes?: string;
   mode: 'cart' | 'buy-now';
   status: OrderStatus;

@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Heart, ShoppingBag, Check } from 'lucide-react';
+import { Heart, Loader2, ShoppingBag, Check } from 'lucide-react';
 import type { Product } from '@/types';
 import { useWishlistStore } from '@/store/useWishlistStore';
 import { useCartStore } from '@/store/useCartStore';
@@ -35,8 +34,10 @@ export function AnimatedProductCard({
   className,
 }: AnimatedProductCardProps) {
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
+  const [isQuickAdding, setIsQuickAdding] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
   const addedTimerRef = useRef<number | null>(null);
+  const titleButtonRef = useRef<HTMLButtonElement>(null);
   const { productIds, toggleWishlist } = useWishlistStore();
   const addItem = useCartStore((s) => s.addItem);
   const openQuickShop = useUIStore((s) => s.openQuickShop);
@@ -71,8 +72,23 @@ export function AnimatedProductCard({
     ? 'Out of Stock'
     : product.badge ?? (discountPercent > 0 ? 'Sale' : undefined);
 
-  const handleQuickAction = () => {
-    if (!isInStock) return;
+  const openCardModal = (trigger?: HTMLElement | null) => {
+    openQuickShop(product, {
+      initialColor: activeColor,
+      triggerEl: trigger ?? titleButtonRef.current,
+    });
+  };
+
+  const handleCardClick = (e: React.MouseEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('button, a, input, select, textarea, [data-no-card-open]')) {
+      return;
+    }
+    openCardModal();
+  };
+
+  const handleQuickAction = async (trigger?: HTMLElement | null) => {
+    if (!isInStock || isQuickAdding) return;
     if (isSimpleProduct) {
       const targetColor = activeColor ?? {
         name: 'Standard',
@@ -80,13 +96,19 @@ export function AnimatedProductCard({
         image: primaryImage,
       };
       const targetSize = inStockSizes[0]?.size ?? 'M';
-      addItem(product, targetColor, targetSize, 1);
-      setJustAdded(true);
-      if (addedTimerRef.current) window.clearTimeout(addedTimerRef.current);
-      addedTimerRef.current = window.setTimeout(() => setJustAdded(false), 1800);
+      setIsQuickAdding(true);
+      const ok = await addItem(product, targetColor, targetSize, 1);
+      setIsQuickAdding(false);
+      if (ok) {
+        setJustAdded(true);
+        if (addedTimerRef.current) window.clearTimeout(addedTimerRef.current);
+        addedTimerRef.current = window.setTimeout(() => setJustAdded(false), 1800);
+        return;
+      }
+      openCardModal(trigger);
       return;
     }
-    openQuickShop(product);
+    openCardModal(trigger);
   };
 
   return (
@@ -95,7 +117,10 @@ export function AnimatedProductCard({
       className={className}
       bodyClassName="flex flex-col"
     >
-      <article className="group/card relative flex h-full flex-col">
+      <article
+        onClick={handleCardClick}
+        className="group/card relative flex h-full flex-col cursor-pointer"
+      >
         {/* Mobile Dedicated Top Badge Strip (< 768px): keeps photography clear & row heights uniform */}
         <div
           aria-hidden={!editorialBadge}
@@ -154,13 +179,6 @@ export function AnimatedProductCard({
 
           <InteractiveGlare opacity={0.14} />
 
-          {/* Full-image click target link */}
-          <Link
-            to={`/product/${product.slug}`}
-            className="absolute inset-0 z-10 block"
-            aria-label={product.name}
-          />
-
           {/* Tablet & Desktop Overlay Editorial Badge (>= 768px) with safe wishlist clearance */}
           {editorialBadge && (
             <InteractiveCardItem
@@ -189,7 +207,10 @@ export function AnimatedProductCard({
           <InteractiveCardItem translateZ={16} className="absolute top-2.5 right-2.5 z-20">
             <motion.button
               type="button"
-              onClick={() => toggleWishlist(product.id)}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleWishlist(product.id);
+              }}
               whileTap={reducedMotion ? undefined : { scale: 0.85 }}
               animate={
                 reducedMotion
@@ -223,8 +244,11 @@ export function AnimatedProductCard({
           >
             <button
               type="button"
-              disabled={!isInStock}
-              onClick={handleQuickAction}
+              disabled={!isInStock || isQuickAdding}
+              onClick={(e) => {
+                e.stopPropagation();
+                void handleQuickAction(e.currentTarget);
+              }}
               aria-label={
                 !isInStock
                   ? `${product.name} is out of stock`
@@ -241,7 +265,12 @@ export function AnimatedProductCard({
                   : 'bg-ivory/95 border-brand-green/25 text-brand-green hover:bg-brand-green hover:text-white hover:border-brand-green'
               )}
             >
-              {justAdded ? (
+              {isQuickAdding ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  <span>Adding…</span>
+                </>
+              ) : justAdded ? (
                 <>
                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Added to Bag</span>
@@ -278,12 +307,18 @@ export function AnimatedProductCard({
                 </span>
               )}
             </div>
-            <Link
-              to={`/product/${product.slug}`}
-              className="mt-1 block typo-product-title text-[16.5px] sm:text-[18.5px] text-ink hover:text-brand-green transition-colors duration-200 line-clamp-2"
+            <button
+              ref={titleButtonRef}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                openCardModal(e.currentTarget);
+              }}
+              aria-label={`Quick view ${product.name}`}
+              className="mt-1 block w-full text-left typo-product-title text-[16.5px] sm:text-[18.5px] text-ink group-hover/card:text-brand-green hover:text-brand-green transition-colors duration-200 line-clamp-2 focus-visible:outline-none focus-visible:text-brand-green rounded-[2px]"
             >
               {product.name}
-            </Link>
+            </button>
           </div>
 
           <div className="space-y-2.5">
@@ -294,7 +329,10 @@ export function AnimatedProductCard({
                   <button
                     key={color.name}
                     type="button"
-                    onClick={() => setSelectedColorIdx(idx)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedColorIdx(idx);
+                    }}
                     title={color.name}
                     aria-label={`Preview ${color.name}`}
                     className={cn(

@@ -139,4 +139,21 @@ describe('mapWCProductToProduct', () => {
     assert.equal(mapped.sizes[0].size, 'Free Size');
     assert.equal(mapped.sizes[0].inStock, true);
   });
+
+  it('assigns transparent cutout railImage paths for live rail and fallback products', () => {
+    const senisa = mapWCProductToProduct(makeBaseWCProduct({ id: 157 }));
+    assert.equal(senisa.railImage, '/images/rail/wc-157-senisa.png');
+    assert.equal(senisa.colors[0].railImage, '/images/rail/wc-157-senisa.png');
+
+    const vs = mapWCProductToProduct(makeBaseWCProduct({ id: 86 }));
+    assert.equal(vs.railImage, '/images/rail/wc-86-vs12009.png');
+
+    const futureProduct = mapWCProductToProduct(
+      makeBaseWCProduct({
+        id: 9999,
+        categories: [{ id: 18, name: 'Kurtis', slug: 'kurtis', link: '' }],
+      })
+    );
+    assert.equal(futureProduct.railImage, '/images/rail/kurti-ivory-sage.png');
+  });
 });

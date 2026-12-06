@@ -53,7 +53,7 @@ export function AuthSplitShell() {
                   className="h-7 w-auto object-contain"
                 />
                 <span className="font-sans text-[9.5px] font-medium uppercase tracking-[0.18em] text-brand-secondary">
-                  {isRegister ? 'Ivory & Sage Edit' : 'Chanderi Atelier'}
+                  Heritage Chanderi Edit
                 </span>
               </div>
               <FashionMuse compact />
@@ -91,7 +91,7 @@ export function AuthSplitShell() {
                 delay: reducedMotion ? 0 : 0.1,
                 ease: SHELL_EASE,
               }}
-              className="hidden lg:flex lg:order-2 flex-col justify-between p-6 xl:p-8 bg-gradient-to-br from-[#FBF9EE] via-[#F7F4E6] to-[#EFEBD6]/75 border-l border-border relative overflow-hidden"
+              className="hidden lg:flex lg:order-2 flex-col justify-between p-5 xl:p-7 min-h-[600px] bg-gradient-to-br from-[#FBF9EE] via-[#F7F4E6] to-[#EFEBD6]/75 border-l border-border relative overflow-hidden"
             >
               <FashionMuse caption={caption} />
             </motion.aside>

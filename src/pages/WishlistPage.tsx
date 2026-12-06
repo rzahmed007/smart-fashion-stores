@@ -20,37 +20,51 @@ function WishlistCard({ product }: { product: Product }) {
   const [selectedColor, setSelectedColor] = useState<ColorVariant>(product.colors[0]);
   const [selectedSize, setSelectedSize] = useState<ProductSize | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isMoving, setIsMoving] = useState(false);
 
   const displayImage = selectedColor?.image || product.images[0];
   const discount = product.originalPrice
     ? calculateDiscountPercent(product.originalPrice, product.price)
     : 0;
 
-  const handleMoveToBag = () => {
+  const handleMoveToBag = async () => {
+    if (isMoving) return;
     if (!selectedSize) {
       setError('Please select a size to move to bag.');
       return;
     }
     setError(null);
-    addItem(product, selectedColor, selectedSize, 1);
+    setIsMoving(true);
+    const ok = await addItem(product, selectedColor, selectedSize, 1);
+    setIsMoving(false);
+    if (!ok) {
+      setError(
+        useCartStore.getState().cartError || 'Unable to move item to bag. Please try again.'
+      );
+      return;
+    }
     toggleWishlist(product.id);
     openCart();
   };
 
   return (
     <article className="flex flex-col bg-white border border-border rounded-[4px] overflow-hidden">
-      <div className="relative aspect-[3/4] overflow-hidden bg-[#F1EFE4]">
-        <Link to={`/product/${product.slug}`} className="block h-full w-full">
-          <img
-            src={displayImage}
-            alt={product.name}
-            loading="lazy"
-            className="h-full w-full object-cover object-top hover:scale-[1.03] transition-transform duration-500"
-          />
-        </Link>
+      <div
+        onClick={() => openQuickShop(product, { initialColor: selectedColor })}
+        className="relative aspect-[3/4] overflow-hidden bg-[#F1EFE4] cursor-pointer"
+      >
+        <img
+          src={displayImage}
+          alt={product.name}
+          loading="lazy"
+          className="h-full w-full object-cover object-top hover:scale-[1.03] transition-transform duration-500"
+        />
         <button
           type="button"
-          onClick={() => toggleWishlist(product.id)}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleWishlist(product.id);
+          }}
           aria-label={`Remove ${product.name} from wishlist`}
           className="absolute top-2.5 right-2.5 h-8 w-8 rounded-full bg-white/95 border border-border flex items-center justify-center text-ink hover:text-red-700 hover:border-red-300 transition-colors"
         >
@@ -63,12 +77,13 @@ function WishlistCard({ product }: { product: Product }) {
           <p className="font-sans text-[11px] uppercase tracking-[0.12em] text-ink-secondary">
             {product.category}
           </p>
-          <Link
-            to={`/product/${product.slug}`}
-            className="mt-1 block font-serif text-lg font-medium leading-snug text-ink hover:text-brand-green line-clamp-2"
+          <button
+            type="button"
+            onClick={() => openQuickShop(product, { initialColor: selectedColor })}
+            className="mt-1 block w-full text-left font-serif text-lg font-medium leading-snug text-ink hover:text-brand-green line-clamp-2 focus-visible:outline-none focus-visible:text-brand-green"
           >
             {product.name}
-          </Link>
+          </button>
 
           <div className="mt-2 flex items-baseline gap-2">
             <span className="font-sans text-base font-semibold text-ink">
@@ -152,11 +167,12 @@ function WishlistCard({ product }: { product: Product }) {
               type="button"
               variant="primary"
               size="sm"
+              disabled={isMoving}
               onClick={handleMoveToBag}
               className="w-full"
             >
               <ShoppingBag className="w-3.5 h-3.5" />
-              <span>Move to Bag</span>
+              <span>{isMoving ? 'Adding...' : 'Move to Bag'}</span>
             </Button>
           </div>
         </div>
