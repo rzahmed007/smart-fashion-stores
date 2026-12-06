@@ -96,8 +96,27 @@ export function AnimatedProductCard({
       bodyClassName="flex flex-col"
     >
       <article className="group/card relative flex h-full flex-col">
+        {/* Mobile Dedicated Top Badge Strip (< 768px): keeps photography clear & row heights uniform */}
+        <div
+          aria-hidden={!editorialBadge}
+          className="md:hidden h-7 px-2.5 flex items-center bg-ivory rounded-t-[4px] border-b border-border/50 shrink-0"
+        >
+          {editorialBadge && (
+            <span
+              className={cn(
+                'block w-full truncate font-sans text-[9.5px] font-semibold uppercase tracking-[0.14em] leading-none',
+                editorialBadge === 'Out of Stock'
+                  ? 'text-ink-secondary'
+                  : 'text-brand-green'
+              )}
+            >
+              {editorialBadge}
+            </span>
+          )}
+        </div>
+
         {/* 3:4 Portrait Image Container */}
-        <div className="relative aspect-[3/4] w-full overflow-hidden rounded-t-[4px] bg-[#F4F1EA]">
+        <div className="relative aspect-[3/4] w-full overflow-hidden md:rounded-t-[4px] bg-[#F4F1EA]">
           <img
             src={primaryImage}
             alt={product.name}
@@ -135,16 +154,16 @@ export function AnimatedProductCard({
             aria-label={product.name}
           />
 
-          {/* Top-left editorial badge */}
+          {/* Tablet & Desktop Overlay Editorial Badge (>= 768px) with safe wishlist clearance */}
           {editorialBadge && (
             <InteractiveCardItem
               translateZ={14}
               as="span"
-              className="pointer-events-none absolute top-2.5 left-2.5 z-20"
+              className="hidden md:block pointer-events-none absolute top-2.5 left-2.5 max-w-[calc(100%-3.75rem)] z-20"
             >
               <span
                 className={cn(
-                  'inline-block px-2.5 py-1 rounded-[2px] typo-label text-[9.5px] tracking-[0.12em]',
+                  'inline-block max-w-full truncate px-2.5 py-1 rounded-[2px] typo-label text-[9.5px] tracking-[0.12em]',
                   editorialBadge === 'Best Seller'
                     ? 'bg-brand-green text-white'
                     : editorialBadge === 'Sale'
