@@ -23,10 +23,11 @@ interface RailGarmentHangerProps {
 }
 
 /**
- * Isolated Indian ethnic garment suspended as a unified physical object with its
- * antique-gold hook and sculpted dark teak wooden hanger.
- * Preserves full aspect ratio across all garments (no horizontal squish) while
- * emphasizing the active piece through natural scale, elevation, and lighting.
+ * Suspended luxury editorial print frame displaying an authentic Indian ethnic
+ * fashion campaign photograph hung from the antique-gold rail rod via a brass
+ * & dark-teak print bar clasp.
+ * Derives artwork and metadata dynamically from the Product object so any
+ * catalog or WordPress item renders with consistent 3:4 editorial framing.
  */
 export function RailGarmentHanger({
   product,
@@ -45,28 +46,28 @@ export function RailGarmentHanger({
   onHoverStart,
   onHoverEnd,
 }: RailGarmentHangerProps) {
-  const gradientId = useId();
+  const claspGradientId = useId();
   const absOffset = Math.abs(offset);
 
-  // Natural uniform scale hierarchy (never compresses X-axis disproportionately)
+  // Editorial depth hierarchy: spotlight centerpiece, crisp hover preview, recessed gallery flanking prints
   const sideSign = offset < 0 ? 1 : -1;
   const targetScale = isActive
-    ? 1.06
+    ? 1.07
     : isHovered
-      ? 0.94
+      ? 0.96
       : absOffset === 1
-        ? 0.85
+        ? 0.86
         : absOffset === 2
-          ? 0.77
+          ? 0.78
           : 0.72;
 
-  // Ultra-subtle depth angle (max ±12deg so full sleeves, dupatta & hem stay completely clear)
-  const targetRotateY = isActive ? 0 : isHovered ? 0 : sideSign * Math.min(12, 4 + absOffset * 3);
-  const targetOpacity = isActive ? 1 : isHovered ? 0.99 : Math.max(0.84, 0.95 - absOffset * 0.035);
+  // Gentle editorial 3D perspective angle (flattens to 0deg on active spotlight or hover focus)
+  const targetRotateY = isActive ? 0 : isHovered ? 0 : sideSign * Math.min(11, 4 + absOffset * 2.5);
+  const targetOpacity = isActive ? 1 : isHovered ? 0.99 : Math.max(0.84, 0.94 - absOffset * 0.035);
   const zIndex = isActive ? 50 : isHovered ? 46 : 36 - absOffset * 5;
 
-  // Boutique price tag tilt
-  const tagRotate = isActive ? -6 : isHovered ? -8 : -11;
+  // Refined angled forest-green price plaque suspended near the brass print clasp
+  const tagRotate = isActive ? -5 : isHovered ? -7 : -9;
 
   return (
     <motion.div
@@ -100,7 +101,7 @@ export function RailGarmentHanger({
         style={{ transformOrigin: '50% 6px', willChange: 'transform' }}
         className="relative flex flex-col items-center"
       >
-        {/* Subtle rAF vertical float + cursor/wave lift wrapper (connected to hanger & garment) */}
+        {/* Subtle rAF vertical float + cursor/wave lift wrapper */}
         <div
           ref={floatRef}
           style={{ willChange: 'transform' }}
@@ -120,21 +121,21 @@ export function RailGarmentHanger({
               isActive ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
             )}
           >
-            {/* Unified Scale & Depth Wrapper anchored at hook suspension point */}
+            {/* Unified Scale & Depth Wrapper anchored cleanly to rail suspension */}
             <motion.div
               initial={false}
               animate={{
                 scale: targetScale,
                 rotateY: targetRotateY,
-                y: isActive ? -2 : isHovered ? -1 : 0,
+                y: isActive ? -3 : isHovered ? -2 : 0,
               }}
               transition={
                 reducedMotion
                   ? { duration: 0.01 }
                   : {
                       type: 'spring',
-                      stiffness: 145,
-                      damping: 21,
+                      stiffness: 150,
+                      damping: 22,
                       mass: 1.0,
                     }
               }
@@ -144,65 +145,65 @@ export function RailGarmentHanger({
               }}
               className="relative flex flex-col items-center w-full"
             >
-              {/* Soft subtle warm highlight halo behind active/hovered garment */}
+              {/* Soft warm halo behind active spotlight photograph */}
               {(isActive || isHovered) && (
                 <div
                   aria-hidden="true"
                   className={cn(
-                    'pointer-events-none absolute inset-x-3 top-10 bottom-8 rounded-full transition-opacity duration-500',
+                    'pointer-events-none absolute -inset-x-2 top-8 bottom-4 rounded-lg transition-opacity duration-500',
                     isActive
-                      ? 'bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.85)_0%,rgba(217,186,122,0.12)_48%,transparent_75%)] opacity-100'
+                      ? 'bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.88)_0%,rgba(197,158,84,0.14)_48%,transparent_76%)] opacity-100'
                       : 'bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.55)_0%,transparent_72%)] opacity-80'
                   )}
                 />
               )}
 
-              {/* Antique-Gold Hook wrapping snugly over the cylindrical rail */}
+              {/* Antique-Gold Suspension Hook & Fine Twin Brass Print Leads */}
               <div
                 className="relative z-20 flex flex-col items-center pointer-events-none"
                 aria-hidden="true"
               >
                 <svg
                   width="24"
-                  height="24"
-                  viewBox="0 0 24 24"
+                  height="22"
+                  viewBox="0 0 24 22"
                   fill="none"
                   xmlns="http://www.w3.org/2000/svg"
                   className="drop-shadow-[0_1px_2px_rgba(38,53,31,0.28)]"
                 >
                   <path
-                    d="M12 2.5C15.2 2.5 17 4.6 17 7.2C17 9.6 15.1 11.1 13.1 12.2C12.3 12.6 12 13.3 12 14.3V22"
+                    d="M12 2.2C15.2 2.2 17 4.2 17 6.7C17 9 15.1 10.4 13.1 11.4C12.3 11.8 12 12.5 12 13.4V20.5"
                     stroke={isActive ? '#C59E54' : '#9B7D44'}
-                    strokeWidth="2.4"
+                    strokeWidth="2.3"
                     strokeLinecap="round"
                   />
                   <path
-                    d="M10.2 3.1C8.6 3.7 7.6 5.1 7.6 6.8"
+                    d="M10.2 2.8C8.6 3.4 7.6 4.7 7.6 6.4"
                     stroke="#F2DFB6"
-                    strokeWidth="1.2"
+                    strokeWidth="1.15"
                     strokeLinecap="round"
                   />
                 </svg>
               </div>
 
-              {/* Boutique Price Hang-Tag anchored to the hanger collar */}
+              {/* Refined Floating Forest-Green Price Plaque anchored neatly below rail onto print mat corner */}
               <motion.div
                 initial={false}
                 animate={{
                   rotate: tagRotate,
                   scale: isActive ? 1 : 0.9,
-                  x: isActive ? 22 : 16,
-                  y: isActive ? 14 : 15,
+                  x: isActive ? 34 : 26,
+                  y: isActive ? 22 : 20,
                 }}
                 transition={
                   reducedMotion ? { duration: 0.01 } : { duration: 0.3, ease: 'easeOut' }
                 }
                 aria-hidden="true"
                 className={cn(
-                  'pointer-events-none absolute top-0 left-1/2 z-30 origin-top-left rounded-[3px] px-2 py-0.5 shadow-[0_4px_10px_rgba(38,53,31,0.26)] border transition-colors duration-200',
+                  'pointer-events-none absolute top-0 left-1/2 z-30 origin-top-left rounded-[3px] px-2 py-0.5 border transition-colors duration-200',
                   isActive
-                    ? 'bg-brand-green text-ivory border-[#C59E54]/85'
-                    : 'bg-[#1F2C18] text-ivory border-[#9B7D44]/65 group-hover:bg-brand-green'
+                    ? 'bg-brand-green text-ivory border-[#D9BA7A]/85 shadow-[0_6px_14px_rgba(32,63,19,0.28)]'
+                    : 'bg-[#1F2C18]/95 text-ivory/95 border-[#9B7D44]/65 shadow-[0_4px_10px_rgba(32,63,19,0.2)] group-hover:bg-brand-green'
                 )}
               >
                 <span className="inline-flex items-center gap-1 font-sans text-[10px] font-medium tracking-[0.04em] tabular-nums whitespace-nowrap">
@@ -211,79 +212,98 @@ export function RailGarmentHanger({
                 </span>
               </motion.div>
 
-              {/* Sculpted Dark Teak & Brass Wooden Hanger tucked inside garment collar */}
-              <svg
-                viewBox="0 0 180 42"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                aria-hidden="true"
-                className="w-[46%] -mt-1.5 -mb-4 z-0 pointer-events-none drop-shadow-[0_3px_4px_rgba(38,53,31,0.2)]"
-              >
-                <defs>
-                  <linearGradient
-                    id={gradientId}
-                    x1="0"
-                    y1="0"
-                    x2="180"
-                    y2="42"
-                    gradientUnits="userSpaceOnUse"
-                  >
-                    <stop offset="0%" stopColor="#5C3D24" />
-                    <stop offset="50%" stopColor="#3E2816" />
-                    <stop offset="100%" stopColor="#2A1B0E" />
-                  </linearGradient>
-                </defs>
-                <rect x="86" y="0" width="8" height="7" rx="2" fill="#B6914A" />
-                <path
-                  d="M90 6C81 6 73 10.5 50 20.5C30 29.2 12 33.8 7 35.8C4.8 36.7 5.4 40 8 40H172C174.6 40 175.2 36.7 173 35.8C168 33.8 150 29.2 130 20.5C107 10.5 99 6 90 6Z"
-                  fill={`url(#${gradientId})`}
-                  stroke="#7A5635"
-                  strokeWidth="1"
-                />
-                <path
-                  d="M44 25C65 16 78 10 90 10C102 10 115 16 136 25"
-                  stroke="#9E7349"
-                  strokeOpacity="0.45"
-                  strokeWidth="1.2"
-                  strokeLinecap="round"
-                />
-              </svg>
-
-              {/* Full-Proportion Isolated Indian Ethnic Garment Cutout */}
+              {/* Sculpted Dark Teak & Antique-Brass Print Bar Clasp */}
               <div
-                style={{ height: garmentHeight }}
-                className="relative z-10 w-full flex items-start justify-center pointer-events-none"
+                aria-hidden="true"
+                className="relative z-20 -mt-1 -mb-[2px] w-[54%] pointer-events-none"
               >
-                <motion.img
-                  key={isActive ? imageSrc : product.id}
-                  src={imageSrc}
-                  alt={`${product.name} — ${product.shortSubtitle}`}
-                  loading={absOffset <= 3 ? 'eager' : 'lazy'}
-                  draggable={false}
-                  initial={isActive && !reducedMotion ? { opacity: 0.65 } : false}
-                  animate={{ opacity: 1 }}
-                  transition={{ duration: reducedMotion ? 0.01 : 0.3, ease: 'easeOut' }}
-                  className={cn(
-                    'h-full w-full object-contain object-top transition-[filter] duration-300',
-                    isActive
-                      ? 'drop-shadow-[0_20px_24px_rgba(38,53,31,0.22)] brightness-[1.02]'
-                      : isHovered
-                        ? 'drop-shadow-[0_14px_18px_rgba(38,53,31,0.18)] brightness-[0.99]'
-                        : 'drop-shadow-[0_10px_14px_rgba(38,53,31,0.14)] brightness-[0.94]'
-                  )}
-                />
+                <svg viewBox="0 0 140 12" fill="none" className="w-full h-auto drop-shadow-sm">
+                  <defs>
+                    <linearGradient
+                      id={claspGradientId}
+                      x1="0"
+                      y1="0"
+                      x2="140"
+                      y2="0"
+                      gradientUnits="userSpaceOnUse"
+                    >
+                      <stop offset="0%" stopColor="#3B2716" />
+                      <stop offset="50%" stopColor="#583A22" />
+                      <stop offset="100%" stopColor="#2B1C0F" />
+                    </linearGradient>
+                  </defs>
+                  <rect x="65" y="0" width="10" height="4" rx="1.5" fill="#B8924C" />
+                  <rect
+                    x="4"
+                    y="3"
+                    width="132"
+                    height="7"
+                    rx="2"
+                    fill={`url(#${claspGradientId})`}
+                    stroke="#8C6743"
+                    strokeWidth="0.75"
+                  />
+                  <circle cx="16" cy="6.5" r="1.4" fill="#D9BA7A" />
+                  <circle cx="124" cy="6.5" r="1.4" fill="#D9BA7A" />
+                </svg>
               </div>
 
-              {/* Realistic Floor Contact Shadow beneath the hanging outfit */}
+              {/* Floating Editorial Photograph Frame (3:4 Luxury Ivory Print Mat) */}
+              <div
+                style={{ height: garmentHeight - 24 }}
+                className={cn(
+                  'relative z-10 w-full rounded-[4px] p-[5px] sm:p-[6px] border transition-all duration-300 pointer-events-none',
+                  isActive
+                    ? 'bg-[#FCFBF4] border-[#C59E54]/80 shadow-[0_24px_44px_-10px_rgba(32,63,19,0.28),0_8px_18px_-4px_rgba(197,158,84,0.16)]'
+                    : isHovered
+                      ? 'bg-[#FAF8EE] border-[#BFA87A]/70 shadow-[0_18px_30px_-8px_rgba(32,63,19,0.22)]'
+                      : 'bg-[#F5F2E4] border-[#D8D1BD] shadow-[0_10px_20px_-6px_rgba(32,63,19,0.14)]'
+                )}
+              >
+                <div className="relative w-full h-full overflow-hidden rounded-[2px] bg-[#EFECE0]">
+                  <motion.img
+                    key={isActive ? imageSrc : product.id}
+                    src={imageSrc}
+                    alt={`${product.name} — ${product.shortSubtitle}`}
+                    loading={absOffset <= 2 ? 'eager' : 'lazy'}
+                    decoding="async"
+                    draggable={false}
+                    initial={isActive && !reducedMotion ? { opacity: 0.72 } : false}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: reducedMotion ? 0.01 : 0.32, ease: 'easeOut' }}
+                    className={cn(
+                      'h-full w-full object-cover object-top transition-[filter,transform] duration-500 ease-out',
+                      isActive
+                        ? 'brightness-[1.02] contrast-[1.01] saturate-[1.03] scale-[1.015]'
+                        : isHovered
+                          ? 'brightness-100 saturate-100 scale-[1.01]'
+                          : 'brightness-[0.94] saturate-[0.9] scale-100'
+                    )}
+                  />
+
+                  {/* Subtle warm shadow scrim on non-spotlight frames to heighten central clarity */}
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      'pointer-events-none absolute inset-0 transition-opacity duration-300',
+                      isActive || isHovered
+                        ? 'opacity-0'
+                        : 'bg-gradient-to-t from-[#1F2C18]/20 via-transparent to-[#FAF9F0]/10 opacity-100'
+                    )}
+                  />
+                </div>
+              </div>
+
+              {/* Soft Grounded Atelier Shadow Beneath Editorial Print */}
               <div
                 aria-hidden="true"
                 className={cn(
-                  'mt-1 rounded-full transition-all duration-300 pointer-events-none',
+                  'mt-1.5 rounded-full transition-all duration-300 pointer-events-none',
                   isActive
-                    ? 'h-3 w-[66%] bg-ink/16 blur-[6px]'
+                    ? 'h-2.5 w-[72%] bg-ink/18 blur-[6px]'
                     : isHovered
-                      ? 'h-2.5 w-[56%] bg-ink/12 blur-[5px]'
-                      : 'h-2 w-[48%] bg-ink/10 blur-[4px]'
+                      ? 'h-2 w-[62%] bg-ink/14 blur-[5px]'
+                      : 'h-1.5 w-[52%] bg-ink/10 blur-[4px]'
                 )}
               />
             </motion.div>

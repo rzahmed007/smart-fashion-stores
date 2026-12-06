@@ -12,6 +12,8 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import { catalogService } from '@/services/catalogService';
+import { PRODUCTS } from '@/data/catalog';
+import { useCatalogStore } from '@/store/useCatalogStore';
 import type { Product } from '@/types';
 import { useUIStore } from '@/store/useUIStore';
 import { useWishlistStore } from '@/store/useWishlistStore';
@@ -69,13 +71,21 @@ export function ClothingRailHero({
   secondaryCtaLabel = DEFAULT_COPY.secondaryCtaLabel,
   secondaryCtaTo = DEFAULT_COPY.secondaryCtaTo,
 }: ClothingRailHeroProps) {
-  const railProducts = useMemo(
-    () =>
-      propProducts && propProducts.length > 0
-        ? propProducts
-        : catalogService.getHeroRailProducts(7),
-    [propProducts]
-  );
+  const storeProducts = useCatalogStore((s) => s.products);
+
+  const railProducts = useMemo(() => {
+    if (propProducts && propProducts.length > 0) return propProducts;
+    if (storeProducts.length > 0) {
+      return catalogService.getHeroRailProducts(7);
+    }
+    // Instant curated editorial showcase while catalog loads or when Store API is unreachable locally
+    const preferredOrder = ['sfs-002', 'sfs-003', 'sfs-004', 'sfs-001', 'sfs-005', 'sfs-007', 'sfs-008'];
+    const byId = new Map(PRODUCTS.map((p) => [p.id, p]));
+    return preferredOrder
+      .map((id) => byId.get(id))
+      .filter((p): p is Product => Boolean(p))
+      .slice(0, 7);
+  }, [propProducts, storeProducts]);
 
   // Start centered on Maharani Emerald Chanderi Anarkali Set (index 3)
   const initialIndex = useMemo(
@@ -224,11 +234,11 @@ export function ClothingRailHero({
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, []);
 
-  // Compute natural garment dimensions & non-compressed spacing along the rack
-  const garmentWidth = isDesktop ? 216 : isTablet ? 162 : 184;
-  const garmentHeight = isDesktop ? 302 : isTablet ? 228 : 258;
-  const gapStep = isDesktop ? 148 : isTablet ? 86 : 128;
-  const openClearance = isDesktop ? 186 : isTablet ? 120 : 148;
+  // Compute natural 3:4 editorial print frame dimensions & balanced rail spacing
+  const garmentWidth = isDesktop ? 224 : isTablet ? 172 : 192;
+  const garmentHeight = isDesktop ? 316 : isTablet ? 246 : 272;
+  const gapStep = isDesktop ? 162 : isTablet ? 104 : 154;
+  const openClearance = isDesktop ? 216 : isTablet ? 152 : 192;
 
   const rackPositions = useMemo(() => {
     const n = railProducts.length;
@@ -809,11 +819,11 @@ export function ClothingRailHero({
             {/* Soft edge fades on mobile/tablet */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 w-8 sm:hidden bg-gradient-to-r from-ivory to-transparent z-40"
+              className="pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-12 lg:hidden bg-gradient-to-r from-ivory to-transparent z-40"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:hidden bg-gradient-to-l from-ivory to-transparent z-40"
+              className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-12 lg:hidden bg-gradient-to-l from-ivory to-transparent z-40"
             />
 
             {/* Hanging Garments Layer */}
@@ -823,10 +833,11 @@ export function ClothingRailHero({
                 const prodColorIdx = selectedColors[product.id] ?? 0;
                 const prodColor = product.colors[prodColorIdx] ?? product.colors[0];
                 const garmentSrc =
+                  prodColor?.image ||
+                  product.images[0] ||
                   prodColor?.railImage ||
                   product.railImage ||
-                  prodColor?.image ||
-                  product.images[0];
+                  '';
 
                 return (
                   <RailGarmentHanger
