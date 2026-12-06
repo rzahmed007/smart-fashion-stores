@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Search, SlidersHorizontal, X } from 'lucide-react';
 import { catalogService, type SortOption } from '@/services/catalogService';
+import { useCatalogStore } from '@/store/useCatalogStore';
 import { Breadcrumb, type BreadcrumbItem } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
 import { ProductGrid } from '@/components/product/ProductGrid';
@@ -109,6 +110,7 @@ export default function ShopPage({ mode }: ShopPageProps) {
     setSearchParams(next, { replace: true });
   };
 
+  const catalogProducts = useCatalogStore((s) => s.products);
   const products = useMemo(() => {
     try {
       return catalogService.filterProducts({
@@ -128,7 +130,7 @@ export default function ShopPage({ mode }: ShopPageProps) {
     } catch {
       return [];
     }
-  }, [filters, mode, query, sort]);
+  }, [catalogProducts, filters, mode, query, sort]);
 
   // Build active filter chips for display
   const activeChips: { label: string; onRemove: () => void }[] = [];
