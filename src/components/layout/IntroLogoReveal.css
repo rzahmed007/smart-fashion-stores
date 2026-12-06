@@ -1,0 +1,132 @@
+@keyframes sfs-ribbon-travel {
+  0% {
+    stroke-dashoffset: 260;
+    opacity: 0;
+  }
+  16% {
+    stroke-dashoffset: 100;
+    opacity: 0.95;
+  }
+  72% {
+    stroke-dashoffset: -740;
+    opacity: 0.85;
+  }
+  100% {
+    stroke-dashoffset: -1020;
+    opacity: 0;
+  }
+}
+
+@keyframes sfs-stroke-draw {
+  0% {
+    stroke-dashoffset: 1000;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes sfs-stroke-draw-and-retire {
+  0% {
+    stroke-dashoffset: 1000;
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.95;
+  }
+  70% {
+    stroke-dashoffset: 0;
+    opacity: 0.85;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes sfs-dot-pop {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes sfs-mask-sweep {
+  0% {
+    stroke-dashoffset: 1000;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes sfs-fade-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.sfs-ribbon {
+  stroke-dasharray: 260 1300;
+  stroke-dashoffset: 260;
+  opacity: 0;
+  animation-name: sfs-ribbon-travel;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: forwards;
+}
+
+.sfs-guide-stroke {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  opacity: 0;
+  animation-name: sfs-stroke-draw-and-retire;
+  animation-timing-function: cubic-bezier(0.42, 0, 0.2, 1);
+  animation-fill-mode: forwards;
+}
+
+.sfs-mask-stroke {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation-name: sfs-mask-sweep;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  animation-fill-mode: forwards;
+}
+
+.sfs-mask-seal {
+  opacity: 0;
+  animation: sfs-fade-in 180ms ease-out 650ms forwards;
+}
+
+.sfs-final-solid {
+  opacity: 0;
+  animation: sfs-fade-in 240ms ease-out 640ms forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sfs-ribbon,
+  .sfs-guide-stroke,
+  .sfs-mask-stroke,
+  .sfs-mask-seal {
+    animation: none !important;
+  }
+  .sfs-final-solid {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+}
