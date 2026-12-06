@@ -129,4 +129,14 @@ describe('mapWCProductToProduct', () => {
     assert.equal(mapped.sizes[0].inStock, false);
     assert.equal(mapped.sizes[0].stockCount, 0);
   });
+
+  it('handles missing images and missing size attributes safely', () => {
+    const mapped = mapWCProductToProduct(
+      makeBaseWCProduct({ images: [], attributes: [], variations: [] })
+    );
+    assert.ok(mapped.images.length >= 1);
+    assert.equal(mapped.sizes.length, 1);
+    assert.equal(mapped.sizes[0].size, 'Free Size');
+    assert.equal(mapped.sizes[0].inStock, true);
+  });
 });
