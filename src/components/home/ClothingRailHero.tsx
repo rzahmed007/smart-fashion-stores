@@ -234,11 +234,11 @@ export function ClothingRailHero({
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, []);
 
-  // Compute natural 3:4 editorial print frame dimensions & balanced rail spacing
-  const garmentWidth = isDesktop ? 224 : isTablet ? 172 : 192;
-  const garmentHeight = isDesktop ? 316 : isTablet ? 246 : 272;
-  const gapStep = isDesktop ? 162 : isTablet ? 104 : 154;
-  const openClearance = isDesktop ? 216 : isTablet ? 152 : 192;
+  // Compute natural transparent garment dimensions & non-compressed spacing along the rack
+  const garmentWidth = isDesktop ? 216 : isTablet ? 164 : 184;
+  const garmentHeight = isDesktop ? 302 : isTablet ? 230 : 258;
+  const gapStep = isDesktop ? 148 : isTablet ? 90 : 130;
+  const openClearance = isDesktop ? 188 : isTablet ? 124 : 148;
 
   const rackPositions = useMemo(() => {
     const n = railProducts.length;
@@ -295,7 +295,28 @@ export function ClothingRailHero({
     [railProducts.length, reducedMotion]
   );
 
-  // Unified 60fps animation loop: ambient float/sway, periodic wave, cursor proximity, and spring settle
+  // Preload active garment image and immediate adjacent neighbors smoothly
+  useEffect(() => {
+    if (railProducts.length === 0) return;
+    [activeIndex - 1, activeIndex, activeIndex + 1].forEach((rawIdx) => {
+      const idx = ((rawIdx % railProducts.length) + railProducts.length) % railProducts.length;
+      const item = railProducts[idx];
+      if (!item) return;
+      const colorIdx = selectedColors[item.id] ?? 0;
+      const colorObj = item.colors[colorIdx] ?? item.colors[0];
+      const src =
+        colorObj?.railImage ||
+        item.railImage ||
+        colorObj?.image ||
+        item.images[0];
+      if (src) {
+        const img = new Image();
+        img.src = src;
+      }
+    });
+  }, [activeIndex, railProducts, selectedColors]);
+
+  // Unified 60fps spring-impulse animation loop: calm rest with gentle active micro-breathe and cursor/click impulses
   useEffect(() => {
     const holdForIntro = shouldChoreographEntrance && introPhase === 'playing';
     if (reducedMotion || holdForIntro || isTabHidden || !isInView || railProducts.length === 0) {
@@ -316,14 +337,9 @@ export function ClothingRailHero({
       lastTs = now;
       const t = now / 1000;
 
-      const stiffness = 22;
-      const damping = 4.0;
+      const stiffness = 24;
+      const damping = 4.4;
       const n = railProducts.length;
-
-      // Periodic traveling wave from garment 0 -> N-1 every 6.8s (2.6s sweep + 4.2s calm pause)
-      const waveCycle = t % 6.8;
-      const isWaveActive = waveCycle < 2.6;
-      const waveCenter = isWaveActive ? (waveCycle / 2.6) * (n - 1) : -10;
 
       // Smoothly decay cursor horizontal velocity when pointer pauses
       const cursor = cursorRef.current;
@@ -348,38 +364,24 @@ export function ClothingRailHero({
         anglesRef.current[i] = nextAngle;
         velocitiesRef.current[i] = nextVel;
 
-        // 1. Staggered per-garment ambient sway & vertical breathing
-        const freqRot = 0.88 + (i % 3) * 0.14;
-        const freqFloat = 1.15 + (i % 2) * 0.22;
+        // Subtle calm settling: ultra-gentle breath on the active centerpiece only (avoid continuous swinging)
         const isCurrent = i === activeIndexRef.current;
+        const ambientRot = isCurrent ? Math.sin(t * 0.95) * 0.22 : 0;
+        const ambientFloat = isCurrent ? Math.sin(t * 1.15) * 1.1 : 0;
 
-        const ambientRot = Math.sin(t * freqRot + i * 1.18) * (isCurrent ? 0.85 : 0.65);
-        const ambientFloat = Math.sin(t * freqFloat + i * 1.64) * (isCurrent ? 2.4 : 1.7);
-
-        // 2. Traveling rail wave contribution
-        let waveRot = 0;
-        let waveFloat = 0;
-        if (isWaveActive) {
-          const distFromWave = i - waveCenter;
-          const env = Math.exp(-distFromWave * distFromWave * 0.85);
-          waveFloat = -3.8 * env;
-          waveRot = 1.85 * env * Math.sin(distFromWave * 1.45);
-        }
-
-        // 3. Cursor proximity & movement reaction (fine pointer only)
+        // Cursor proximity & movement reaction (fine pointer only)
         let cursorRot = 0;
         let cursorFloat = 0;
         if (cursor.inside && isFinePointer) {
           const gx = rackPositionsRef.current[i] ?? 0;
           const dx = cursorOffsetX - gx;
           const prox = Math.exp(-(dx * dx) / (2 * 145 * 145));
-          cursorFloat = -3.6 * prox;
-          // Moving cursor left nudges nearest garments left with smooth falloff
-          cursorRot = clamp(-cursor.vxSmooth * 0.16, -4.5, 4.5) * prox;
+          cursorFloat = -3.2 * prox;
+          cursorRot = clamp(-cursor.vxSmooth * 0.14, -4.0, 4.0) * prox;
         }
 
-        const totalRot = nextAngle + ambientRot + waveRot + cursorRot;
-        const totalFloat = ambientFloat + waveFloat + cursorFloat;
+        const totalRot = nextAngle + ambientRot + cursorRot;
+        const totalFloat = ambientFloat + cursorFloat;
 
         swingEl.style.transform = `rotateZ(${totalRot.toFixed(3)}deg)`;
         floatEl.style.transform = `translate3d(0, ${totalFloat.toFixed(2)}px, 0)`;
@@ -782,9 +784,13 @@ export function ClothingRailHero({
               </div>
             )}
 
-            {/* Physical Cylindrical Brushed Antique-Gold Rail Bar & Forest-Green End Caps */}
-            <div
+            {/* Physical Cylindrical Brushed Antique-Gold Rail Bar & Forest-Green End Caps (horizontal reveal) */}
+            <motion.div
               aria-hidden="true"
+              initial={animateHero ? { scaleX: 0.15, opacity: 0.2 } : false}
+              animate={heroRevealed ? { scaleX: 1, opacity: 1 } : { scaleX: 0.15, opacity: 0.2 }}
+              transition={{ duration: animateHero ? 0.55 : 0, ease: HERO_EASE }}
+              style={{ transformOrigin: '50% 50%' }}
               className="pointer-events-none absolute inset-x-1 sm:inset-x-2 lg:inset-x-6 top-[6px] z-10 flex items-center"
             >
               {/* Left architectural end-cap */}
@@ -814,7 +820,7 @@ export function ClothingRailHero({
               <div className="relative h-6 w-3.5 sm:w-4 rounded-r-[4px] rounded-l-[2px] bg-gradient-to-b from-[#3A5922] via-brand-green to-[#192B0B] border border-[#C59E54]/70 shadow-[0_3px_6px_rgba(38,53,31,0.28)] shrink-0">
                 <div className="absolute inset-y-1 left-0 w-[2px] bg-[#D9BA7A]/70" />
               </div>
-            </div>
+            </motion.div>
 
             {/* Soft edge fades on mobile/tablet */}
             <div
@@ -833,10 +839,10 @@ export function ClothingRailHero({
                 const prodColorIdx = selectedColors[product.id] ?? 0;
                 const prodColor = product.colors[prodColorIdx] ?? product.colors[0];
                 const garmentSrc =
-                  prodColor?.image ||
-                  product.images[0] ||
                   prodColor?.railImage ||
                   product.railImage ||
+                  prodColor?.image ||
+                  product.images[0] ||
                   '';
 
                 return (
@@ -852,6 +858,7 @@ export function ClothingRailHero({
                     garmentWidth={garmentWidth}
                     garmentHeight={garmentHeight}
                     reducedMotion={reducedMotion}
+                    heroRevealed={heroRevealed}
                     swingRef={(el) => {
                       swingRefs.current[idx] = el;
                     }}
