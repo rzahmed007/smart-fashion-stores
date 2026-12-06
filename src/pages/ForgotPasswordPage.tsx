@@ -1,93 +1,135 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { customerService } from '@/services/customerService';
-import { Breadcrumb } from '@/components/ui/Breadcrumb';
-import { Button } from '@/components/ui/Button';
+import { useAuthMuse } from '@/components/auth/FashionMuseController';
+import { AuthInput } from '@/components/auth/AuthInput';
+import { AuthButton } from '@/components/auth/AuthButton';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+
+const FORM_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 export default function ForgotPasswordPage() {
+  const { setPose, setLookProgress, setOutfit } = useAuthMuse();
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+
   const [email, setEmail] = useState('');
-  const [status, setStatus] = useState<{ type: 'idle' | 'success' | 'error'; message?: string }>({
-    type: 'idle',
-  });
+  const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [status, setStatus] = useState<{
+    type: 'idle' | 'success' | 'error';
+    message?: string;
+  }>({ type: 'idle' });
+
+  useEffect(() => {
+    setOutfit('anarkali');
+    setPose('reassuring');
+    setLookProgress(0);
+  }, [setOutfit, setPose, setLookProgress]);
+
+  const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
+    setSubmitted(true);
+    setIsSubmitting(true);
+
     const res = await customerService.requestPasswordResetDemo(email);
+    setIsSubmitting(false);
+
     if (res.success) {
+      setPose('welcoming');
       setStatus({ type: 'success', message: res.message });
     } else {
+      setPose('reassuring');
       setStatus({ type: 'error', message: res.message });
     }
   };
 
   return (
-    <section className="py-10 sm:py-16 bg-ivory min-h-[70vh]">
-      <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
-        <Breadcrumb
-          items={[{ label: 'Sign In', to: '/login' }, { label: 'Reset Password' }]}
+    <motion.div
+      key="auth-forgot-form"
+      initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reducedMotion ? 0 : 0.36, ease: FORM_EASE }}
+      className="space-y-6"
+    >
+      <div>
+        <p className="font-sans text-[11px] font-medium uppercase tracking-[0.2em] text-brand-secondary">
+          Account Recovery · Demo
+        </p>
+        <h1 className="mt-1.5 font-serif text-[32px] sm:text-[36px] font-medium leading-[1.1] text-ink">
+          Forgot Your Password?
+        </h1>
+        <p className="mt-1.5 font-sans text-sm text-ink-secondary">
+          It happens. Let's help you get back to discovering your favourite styles.
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <AuthInput
+          id="fp-email"
+          label="Email Address"
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          isValid={isEmailValid}
+          error={!isEmailValid ? 'Please enter a valid email address.' : undefined}
+          showValidation={submitted}
+          onFocus={() => {
+            setPose('looking');
+            setLookProgress(Math.min(1, email.length / 26));
+          }}
+          onBlur={() => setPose('reassuring')}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setStatus({ type: 'idle' });
+            setPose('looking');
+            setLookProgress(Math.min(1, e.target.value.length / 26));
+          }}
         />
 
-        <div className="mx-auto max-w-md bg-white border border-border rounded-[6px] p-6 sm:p-8 space-y-5">
-          <div className="text-center">
-            <p className="font-sans text-[11px] font-medium uppercase tracking-[0.2em] text-brand-secondary">
-              Account Recovery · Demo
-            </p>
-            <h1 className="mt-2 font-serif text-[30px] sm:text-[34px] font-medium text-ink">
-              Forgot Password
-            </h1>
-            <p className="mt-1.5 font-sans text-sm text-ink-secondary">
-              Enter your email address to simulate a password reset confirmation.
-            </p>
-          </div>
+        {status.type === 'error' && (
+          <motion.p
+            role="alert"
+            initial={reducedMotion ? false : { opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="rounded-[4px] border border-red-200 bg-red-50/70 px-3 py-2 font-sans text-xs font-medium text-red-800"
+          >
+            {status.message}
+          </motion.p>
+        )}
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-4">
-            <div>
-              <label htmlFor="fp-email" className="block font-sans text-xs font-medium text-ink mb-1.5">
-                Email Address
-              </label>
-              <input
-                id="fp-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="ananya@example.com"
-                className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
-              />
-            </div>
+        {status.type === 'success' && (
+          <motion.div
+            role="status"
+            initial={reducedMotion ? false : { opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex items-start gap-2.5 rounded-[4px] border border-brand-green/30 bg-ivory px-3.5 py-3 font-sans text-xs text-brand-green"
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{status.message}</span>
+          </motion.div>
+        )}
 
-            {status.type === 'error' && (
-              <p className="font-sans text-xs font-medium text-red-700" role="alert">
-                {status.message}
-              </p>
-            )}
+        <AuthButton type="submit" loading={isSubmitting} loadingLabel="Preparing Link…">
+          Send Reset Link
+        </AuthButton>
+      </form>
 
-            {status.type === 'success' && (
-              <div
-                role="status"
-                className="flex items-start gap-2 rounded-[4px] border border-brand-secondary/40 bg-ivory px-3.5 py-3 font-sans text-xs text-brand-green"
-              >
-                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{status.message}</span>
-              </div>
-            )}
-
-            <Button type="submit" variant="primary" size="lg" className="w-full">
-              Reset Password
-            </Button>
-          </form>
-
-          <div className="pt-2 border-t border-border text-center">
-            <Link
-              to="/login"
-              className="inline-flex items-center gap-1.5 font-sans text-xs font-medium text-brand-green hover:underline"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Return to Sign In</span>
-            </Link>
-          </div>
-        </div>
+      <div className="pt-3 border-t border-border text-center">
+        <Link
+          to="/login"
+          className="inline-flex items-center gap-1.5 font-sans text-xs font-medium text-brand-green hover:underline"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Return to Sign In</span>
+        </Link>
       </div>
-    </section>
+    </motion.div>
   );
 }

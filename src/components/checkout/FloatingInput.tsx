@@ -93,7 +93,7 @@ export function FloatingInput({
             className={cn(
               'pointer-events-none absolute left-3.5 transition-all duration-200 origin-left font-sans select-none truncate max-w-[calc(100%-2.25rem)]',
               isFloating
-                ? 'top-1.5 text-[10.5px] font-medium uppercase tracking-[0.1em]'
+                ? 'top-1.5 translate-y-0 text-[10.5px] font-medium uppercase tracking-[0.1em]'
                 : 'top-1/2 -translate-y-1/2 text-sm',
               displayError
                 ? 'text-red-700'

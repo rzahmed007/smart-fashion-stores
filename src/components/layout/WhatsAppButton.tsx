@@ -10,8 +10,12 @@ export function WhatsAppButton({
 }: WhatsAppButtonProps) {
   const { pathname } = useLocation();
   const isCheckout = pathname.startsWith('/checkout');
+  const isAuthRoute =
+    pathname === '/login' ||
+    pathname === '/register' ||
+    pathname === '/forgot-password';
   const hideOnMobileStickyPages =
-    pathname.startsWith('/product/') || isCheckout;
+    pathname.startsWith('/product/') || isCheckout || isAuthRoute;
 
   if (isCheckout) return null;
 

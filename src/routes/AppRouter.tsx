@@ -6,6 +6,7 @@ import {
   StaticLogoFallback,
 } from '@/components/layout/IntroLogoReveal';
 import { MainLayout } from '@/components/layout/MainLayout';
+import { AuthSplitShell } from '@/components/auth/AuthSplitShell';
 import HomePage from '@/pages/HomePage';
 
 const ShopPage = lazy(() => import('@/pages/ShopPage'));
@@ -91,9 +92,11 @@ export function AppRouter() {
             <Route path="/cart" element={<CartPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/order-success" element={<OrderSuccessPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route element={<AuthSplitShell />}>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            </Route>
             <Route path="/account" element={<AccountPage />} />
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/orders/:orderId" element={<OrderDetailsPage />} />
