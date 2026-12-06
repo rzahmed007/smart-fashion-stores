@@ -58,7 +58,7 @@ export const DEMO_ORDERS: OrderSummary[] = [
     couponDiscount: 0,
     shipping: 0,
     total: PRODUCTS[0].price,
-    paymentMethod: 'online-demo',
+    paymentMethod: 'sfs_razorpay',
     deliveryOption: 'standard',
     customer: {
       fullName: DEMO_CUSTOMER_PROFILE.fullName,

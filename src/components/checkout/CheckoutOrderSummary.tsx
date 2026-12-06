@@ -17,6 +17,7 @@ interface CheckoutOrderSummaryProps {
   couponMessage: string | null;
   shippingFee: number;
   total: number;
+  isSubmitting?: boolean;
   isBuyNowMode?: boolean;
   onUpdateQuantity?: (itemId: string, quantity: number) => void;
   onCouponInputChange: (value: string) => void;
@@ -34,6 +35,7 @@ function SummaryBody({
   couponMessage,
   shippingFee,
   total,
+  isSubmitting = false,
   isBuyNowMode = false,
   onUpdateQuantity,
   onCouponInputChange,
@@ -126,11 +128,8 @@ function SummaryBody({
           htmlFor="checkout-coupon"
           className="flex items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-ink"
         >
-          <Tag className="w-3.5 h-3.5 text-brand-green" aria-hidden="true" />
+          <Tag className="w-3.5 h-3.5 text-brand-green" />
           <span>Promo Code</span>
-          <span className="font-normal text-ink-secondary normal-case tracking-normal">
-            (Try SMART10 or FESTIVE500)
-          </span>
         </label>
 
         {appliedCoupon ? (
@@ -219,6 +218,20 @@ function SummaryBody({
           </span>
         </div>
       </div>
+
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        disabled={isSubmitting}
+        className="w-full h-12"
+      >
+        {isSubmitting ? 'Placing Order...' : `Place Order · ${formatPrice(total)}`}
+      </Button>
+
+      <p className="font-sans text-[11px] text-center text-ink-secondary leading-relaxed">
+        Your order is processed securely through WooCommerce.
+      </p>
     </div>
   );
 }

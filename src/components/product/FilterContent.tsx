@@ -179,9 +179,9 @@ export function FilterContent({
                       {cat.name}
                     </span>
                   </span>
-                  {cat.actualCount > 0 && (
+                  {cat.productCount > 0 && (
                     <span className="font-sans text-[11px] text-ink-secondary tabular-nums">
-                      {cat.actualCount}
+                      {cat.productCount}
                     </span>
                   )}
                 </label>

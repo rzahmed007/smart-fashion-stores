@@ -1,14 +1,8 @@
-export type ProductSize = 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL' | 'Free Size';
+export type ProductSize = 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL' | '3XL' | 'Free Size';
 
 export type OccasionType = 'Daily Wear' | 'Festive Wear' | 'Party Wear' | 'Wedding Wear';
 
-export type CategorySlug =
-  | 'salwar-suits'
-  | 'kurtis'
-  | 'ready-to-wear'
-  | 'unstitched'
-  | 'smart-collection'
-  | 'festive-wear';
+export type CategorySlug = string;
 
 export interface ColorVariant {
   name: string;
@@ -154,7 +148,7 @@ export interface OrderSummary {
   couponCode?: string;
   shipping: number;
   total: number;
-  paymentMethod: 'cod' | 'online-demo';
+  paymentMethod: 'cod' | 'sfs_razorpay' | 'razorpay' | 'sfs_phonepe' | 'phonepe';
   deliveryOption: 'standard' | 'express';
   customer: {
     fullName: string;

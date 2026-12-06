@@ -20,6 +20,7 @@ import { Swiper, SwiperSlide } from 'swiper/react';
 import { Pagination } from 'swiper/modules';
 import 'swiper/css';
 import 'swiper/css/pagination';
+import { useCatalogStore } from '@/store/useCatalogStore';
 import { catalogService } from '@/services/catalogService';
 import { useCartStore } from '@/store/useCartStore';
 import { useWishlistStore } from '@/store/useWishlistStore';
@@ -70,9 +71,11 @@ export default function ProductDetailsPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
 
+  const storeProducts = useCatalogStore((s) => s.products);
+
   const product = useMemo(
-    () => (slug ? catalogService.getProductBySlug(slug) : undefined),
-    [slug]
+    () => (slug ? storeProducts.find((p) => p.slug === slug) : undefined),
+    [slug, storeProducts]
   );
 
   const addItem = useCartStore((s) => s.addItem);
@@ -112,6 +115,19 @@ export default function ProductDetailsPage() {
     }
   }, [product, addRecentlyViewed]);
 
+  const galleryImages = useMemo(() => {
+    if (!product) return [];
+    const colorImg = selectedColor?.image;
+    const base = [...product.images];
+    if (colorImg && !base.includes(colorImg)) {
+      return [colorImg, ...base];
+    }
+    if (colorImg) {
+      return [colorImg, ...base.filter((img) => img !== colorImg)];
+    }
+    return base;
+  }, [product, selectedColor]);
+
   if (!product) {
     return (
       <section className="py-20 bg-ivory">
@@ -127,18 +143,6 @@ export default function ProductDetailsPage() {
       </section>
     );
   }
-
-  const galleryImages = useMemo(() => {
-    const colorImg = selectedColor?.image;
-    const base = [...product.images];
-    if (colorImg && !base.includes(colorImg)) {
-      return [colorImg, ...base];
-    }
-    if (colorImg) {
-      return [colorImg, ...base.filter((img) => img !== colorImg)];
-    }
-    return base;
-  }, [product.images, selectedColor]);
 
   const activeImage = galleryImages[activeImageIdx] || galleryImages[0];
   const discountPercent = product.originalPrice

@@ -18,7 +18,7 @@ interface AccountLayoutProps {
 export function AccountLayout({ children }: AccountLayoutProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { profile, logoutDemoSession } = useCustomerStore();
+  const { profile, logout } = useCustomerStore();
 
   const currentTab = new URLSearchParams(location.search).get('tab');
 
@@ -61,8 +61,8 @@ export function AccountLayout({ children }: AccountLayoutProps) {
     },
   ];
 
-  const handleLogout = () => {
-    logoutDemoSession();
+  const handleLogout = async () => {
+    await logout();
     navigate('/login');
   };
 
@@ -74,8 +74,8 @@ export function AccountLayout({ children }: AccountLayoutProps) {
         <div className="lg:hidden space-y-3 mb-2">
           <div className="flex items-center justify-between bg-white border border-border rounded-[4px] px-4 py-3">
             <div>
-              <p className="font-serif text-lg font-medium text-ink">{profile.fullName}</p>
-              <p className="font-sans text-xs text-ink-secondary">Demo Customer Account</p>
+              <p className="font-serif text-lg font-medium text-ink">{profile?.fullName ?? 'Customer'}</p>
+              <p className="font-sans text-xs text-ink-secondary">{profile?.email ?? 'Customer Account'}</p>
             </div>
             <button
               type="button"
@@ -113,10 +113,10 @@ export function AccountLayout({ children }: AccountLayoutProps) {
         <div className="hidden lg:block sticky top-28 bg-white border border-border rounded-[4px] overflow-hidden">
           <div className="p-5 border-b border-border bg-ivory/60">
             <p className="font-sans text-[11px] uppercase tracking-[0.16em] text-brand-secondary">
-              Demo Account
+              Customer Account
             </p>
-            <p className="mt-1 font-serif text-xl font-medium text-ink">{profile.fullName}</p>
-            <p className="font-sans text-xs text-ink-secondary truncate">{profile.email}</p>
+            <p className="mt-1 font-serif text-xl font-medium text-ink">{profile?.fullName ?? 'Customer'}</p>
+            <p className="font-sans text-xs text-ink-secondary truncate">{profile?.email ?? ''}</p>
           </div>
 
           <nav className="p-2 space-y-1">

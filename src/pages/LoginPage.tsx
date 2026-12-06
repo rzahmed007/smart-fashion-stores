@@ -1,288 +1,152 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { Info, Sparkles } from 'lucide-react';
+import { Eye, EyeOff, Info } from 'lucide-react';
 import { useCustomerStore } from '@/store/useCustomerStore';
-import { customerService } from '@/services/customerService';
-import { useAuthMuse } from '@/components/auth/FashionMuseController';
-import { AuthInput } from '@/components/auth/AuthInput';
-import { AuthButton } from '@/components/auth/AuthButton';
+import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
-
-const FORM_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const loginDemoSession = useCustomerStore((s) => s.loginDemoSession);
-  const { setPose, setLookProgress, setOutfit } = useAuthMuse();
-  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const login = useCustomerStore((s) => s.login);
 
   const redirectTo = (location.state as { from?: string } | null)?.from || '/account';
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [passwordFocused, setPasswordFocused] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
-  const [submitted, setSubmitted] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setOutfit('anarkali');
-    setPose('idle');
-    setLookProgress(0);
-  }, [setOutfit, setPose, setLookProgress]);
-
-  const trimmedId = identifier.trim();
-  const isIdentifierValid =
-    trimmedId.includes('@')
-      ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedId)
-      : trimmedId.replace(/\D/g, '').length === 10;
-
-  const isPasswordValid = password.length >= 6;
-
-  const idError = !trimmedId
-    ? 'Please enter your email address or 10-digit mobile number.'
-    : !isIdentifierValid
-    ? 'Enter a valid email address or 10-digit mobile number.'
-    : undefined;
-
-  const pwError = !isPasswordValid
-    ? 'Please enter a password of at least 6 characters (demo validation).'
-    : undefined;
-
-  const syncPasswordMuse = (focused: boolean, visible: boolean) => {
-    if (!focused) {
-      setPose('idle');
-    } else if (visible) {
-      setPose('peeking');
-    } else {
-      setPose('coveringEyes');
-    }
-  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
-
-    setSubmitted(true);
-    if (idError || pwError) {
-      setError(idError ?? pwError ?? 'Please verify your credentials.');
+    if (!identifier.trim()) {
+      setError('Please enter your email address or 10-digit mobile number.');
+      return;
+    }
+    if (password.length < 6) {
+      setError('Please enter a password of at least 6 characters (demo check only).');
       return;
     }
 
-    setError(null);
-    setIsSubmitting(true);
-
-    try {
-      const res = await customerService.loginDemo(identifier);
-      if (!res.success) {
-        setIsSubmitting(false);
-        setError(res.message);
-        return;
-      }
-
-      const isEmail = identifier.includes('@');
-      loginDemoSession(
-        isEmail
-          ? { email: trimmedId }
-          : { phone: trimmedId.replace(/\D/g, '').slice(0, 10) || '9820000001' },
-        rememberMe
-      );
-
-      setPose('welcoming');
-      window.setTimeout(() => {
-        navigate(redirectTo, { replace: true });
-      }, reducedMotion ? 0 : 280);
-    } catch {
-      setIsSubmitting(false);
-      setError('Unable to complete sign-in. Please try again.');
+    await login(identifier.trim(), password, rememberMe);
+    const storeError = useCustomerStore.getState().error;
+    if (storeError) {
+      setError(storeError);
+      return;
     }
-  };
-
-  const handleInstantDemoLogin = () => {
-    if (isSubmitting) return;
-    setIsSubmitting(true);
-    loginDemoSession(undefined, true);
-    setPose('welcoming');
-    window.setTimeout(() => {
-      navigate(redirectTo, { replace: true });
-    }, reducedMotion ? 0 : 260);
+    setError(null);
+    navigate(redirectTo, { replace: true });
   };
 
   return (
-    <motion.div
-      key="auth-login-form"
-      initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: reducedMotion ? 0 : 0.36, ease: FORM_EASE }}
-      className="space-y-5"
-    >
-      <div>
-        <p className="font-sans text-[11px] font-medium uppercase tracking-[0.2em] text-brand-secondary">
-          Client Demo Portal
-        </p>
-        <h1 className="mt-1.5 font-serif text-[32px] sm:text-[38px] font-medium leading-[1.1] text-ink">
-          Welcome Back.
-        </h1>
-        <p className="mt-1.5 font-sans text-sm text-ink-secondary">
-          Your next favourite ensemble is just a step away.
-        </p>
+    <section className="py-10 sm:py-16 bg-ivory min-h-[75vh]">
+      <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
+        <Breadcrumb items={[{ label: 'Sign In' }]} />
+
+        <div className="mx-auto max-w-md bg-white border border-border rounded-[6px] p-6 sm:p-8 space-y-6">
+          <div className="text-center">
+            <p className="font-sans text-[11px] font-medium uppercase tracking-[0.2em] text-brand-secondary">
+              Customer Portal · Client Demo
+            </p>
+            <h1 className="mt-2 font-serif text-[32px] sm:text-[38px] font-medium leading-tight text-ink">
+              Welcome Back
+            </h1>
+            <p className="mt-1.5 font-sans text-sm text-ink-secondary">
+              Access your simulated orders, saved addresses, and curated wishlist.
+            </p>
+          </div>
+
+          <div className="rounded-[4px] border border-brand-green/25 bg-ivory p-3.5 flex items-start gap-2.5">
+            <Info className="w-4 h-4 text-brand-green shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="font-sans text-xs text-ink-secondary leading-relaxed">
+              Simulated authentication for client demonstration. Passwords are never saved or sent
+              to external servers.
+            </p>
+          </div>
+
+          {/* Sign In Form */}
+
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            <div>
+              <label htmlFor="login-id" className="block font-sans text-xs font-medium text-ink mb-1.5">
+                Email or Mobile Number
+              </label>
+              <input
+                id="login-id"
+                type="text"
+                autoComplete="username"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder="ananya@example.com or 9820000001"
+                className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="login-pw" className="font-sans text-xs font-medium text-ink">
+                  Password
+                </label>
+                <Link
+                  to="/forgot-password"
+                  className="font-sans text-xs text-brand-green hover:underline"
+                >
+                  Forgot Password?
+                </Link>
+              </div>
+              <div className="relative">
+                <input
+                  id="login-pw"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter demo password (min 6 chars)"
+                  className="w-full h-11 pl-3.5 pr-11 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 h-8 w-8 flex items-center justify-center text-ink-secondary hover:text-ink"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="h-4 w-4 rounded border-border accent-brand-green"
+              />
+              <span className="font-sans text-xs text-ink-secondary">
+                Remember my demo session on this browser
+              </span>
+            </label>
+
+            {error && (
+              <p className="font-sans text-xs font-medium text-red-700" role="alert">
+                {error}
+              </p>
+            )}
+
+            <Button type="submit" variant="primary" size="lg" className="w-full">
+              Sign In
+            </Button>
+          </form>
+
+          <p className="text-center font-sans text-xs text-ink-secondary pt-2 border-t border-border">
+            New to Smart Fashion Stores?{' '}
+            <Link to="/register" className="font-medium text-brand-green hover:underline">
+              Create an Account
+            </Link>
+          </p>
+        </div>
       </div>
-
-      <div className="rounded-[4px] border border-brand-green/25 bg-ivory/75 px-3.5 py-2.5 flex items-start gap-2.5">
-        <Info className="w-4 h-4 text-brand-green shrink-0 mt-0.5" aria-hidden="true" />
-        <p className="font-sans text-[11px] text-ink-secondary leading-relaxed">
-          <strong className="text-ink">Simulated Client Auth:</strong> Validates inputs locally in
-          memory. Passwords are never saved to storage or transmitted externally.
-        </p>
-      </div>
-
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        disabled={isSubmitting}
-        onClick={handleInstantDemoLogin}
-        className="w-full"
-      >
-        <Sparkles className="w-4 h-4 text-brand-green" aria-hidden="true" />
-        <span>Continue with Demo Customer Login</span>
-      </Button>
-
-      <div className="relative flex items-center justify-center">
-        <span className="border-t border-border w-full" />
-        <span className="bg-white px-3 font-sans text-[10.5px] uppercase tracking-[0.14em] text-ink-secondary shrink-0">
-          or sign in with email
-        </span>
-        <span className="border-t border-border w-full" />
-      </div>
-
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <motion.div
-          initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: reducedMotion ? 0 : 0.3, delay: reducedMotion ? 0 : 0.08 }}
-        >
-          <AuthInput
-            id="login-id"
-            label="Email Address or Mobile"
-            type="text"
-            autoComplete="username"
-            required
-            value={identifier}
-            isValid={isIdentifierValid}
-            error={idError}
-            showValidation={submitted}
-            onFocus={() => {
-              setPose('looking');
-              setLookProgress(Math.min(1, identifier.length / 26));
-            }}
-            onBlur={() => setPose('idle')}
-            onChange={(e) => {
-              const val = e.target.value;
-              setIdentifier(val);
-              setError(null);
-              setPose('looking');
-              setLookProgress(Math.min(1, val.length / 26));
-            }}
-          />
-        </motion.div>
-
-        <motion.div
-          initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: reducedMotion ? 0 : 0.3, delay: reducedMotion ? 0 : 0.16 }}
-        >
-          <AuthInput
-            id="login-pw"
-            label="Password"
-            isPassword
-            required
-            autoComplete="current-password"
-            value={password}
-            showPassword={showPassword}
-            error={pwError}
-            showValidation={submitted}
-            onFocus={() => {
-              setPasswordFocused(true);
-              syncPasswordMuse(true, showPassword);
-            }}
-            onBlur={() => {
-              setPasswordFocused(false);
-              setPose('idle');
-            }}
-            onTogglePasswordVisibility={() => {
-              const nextShow = !showPassword;
-              setShowPassword(nextShow);
-              if (passwordFocused) {
-                syncPasswordMuse(true, nextShow);
-              } else {
-                setPose(nextShow ? 'peeking' : 'idle');
-              }
-            }}
-            onChange={(e) => {
-              setPassword(e.target.value);
-              setError(null);
-            }}
-          />
-        </motion.div>
-
-        <motion.div
-          initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: reducedMotion ? 0 : 0.3, delay: reducedMotion ? 0 : 0.24 }}
-          className="flex items-center justify-between gap-3 pt-0.5"
-        >
-          <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              className="h-4 w-4 rounded border-border accent-brand-green cursor-pointer"
-            />
-            <span className="font-sans text-xs text-ink-secondary">Remember me</span>
-          </label>
-
-          <Link
-            to="/forgot-password"
-            className="font-sans text-xs font-medium text-brand-green hover:underline"
-          >
-            Forgot Password?
-          </Link>
-        </motion.div>
-
-        {error && (
-          <motion.p
-            role="alert"
-            initial={reducedMotion ? false : { opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="rounded-[4px] border border-red-200 bg-red-50/70 px-3 py-2 font-sans text-xs font-medium text-red-800"
-          >
-            {error}
-          </motion.p>
-        )}
-
-        <motion.div
-          initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: reducedMotion ? 0 : 0.3, delay: reducedMotion ? 0 : 0.32 }}
-        >
-          <AuthButton type="submit" loading={isSubmitting} loadingLabel="Signing In…">
-            Sign In
-          </AuthButton>
-        </motion.div>
-      </form>
-
-      <p className="text-center font-sans text-xs text-ink-secondary pt-3 border-t border-border">
-        New to Smart Fashion Stores?{' '}
-        <Link to="/register" className="font-medium text-brand-green hover:underline">
-          Create an account.
-        </Link>
-      </p>
-    </motion.div>
+    </section>
   );
 }
