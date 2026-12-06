@@ -63,6 +63,7 @@ function mapWCItemToCartItem(wcItem: WCStoreCartItem, existing?: CartItem): Cart
   return {
     id: wcItem.key,
     productId: String(wcItem.id),
+    sku: wcItem.sku || existing?.sku,
     slug: existing?.slug ?? wcItem.permalink.split('/').filter(Boolean).pop() ?? String(wcItem.id),
     name: decodeHtmlEntities(wcItem.name),
     image: wcItem.images?.[0]?.src || existing?.image || '/images/salwar-suit-emerald.jpg',
@@ -87,6 +88,7 @@ function buildCartItem(
   return {
     id: `${product.id}__${selectedColor.name}__${selectedSize}`,
     productId: product.id,
+    sku: product.sku,
     slug: product.slug,
     name: product.name,
     image: selectedColor.image || product.images[0],

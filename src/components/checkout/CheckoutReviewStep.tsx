@@ -1,7 +1,8 @@
 import { Loader2, Lock, Pencil } from 'lucide-react';
-import type { CartItem } from '@/types';
+import type { CartItem, OrderSummary } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { formatPrice } from '@/utils/format';
+import { formatPaymentMethodLabel } from '@/utils/generateReceiptPdf';
 
 interface CheckoutReviewStepProps {
   contact: {
@@ -20,13 +21,17 @@ interface CheckoutReviewStepProps {
     sameAsShipping: boolean;
     billingLine1?: string;
     billingCity?: string;
+    billingState?: string;
     billingPincode?: string;
   };
-  deliveryOption: 'standard' | 'express';
+  deliveryLabel: string;
   shippingFee: number;
-  paymentMethod: 'cod' | 'online-demo';
+  paymentMethod: OrderSummary['paymentMethod'];
   notes?: string;
   items: CartItem[];
+  discount: number;
+  couponDiscount: number;
+  couponCode?: string | null;
   total: number;
   isSubmitting: boolean;
   submissionError: string | null;
@@ -40,11 +45,14 @@ interface CheckoutReviewStepProps {
 export function CheckoutReviewStep({
   contact,
   shipping,
-  deliveryOption,
+  deliveryLabel,
   shippingFee,
   paymentMethod,
   notes,
   items,
+  discount,
+  couponDiscount,
+  couponCode,
   total,
   isSubmitting,
   submissionError,
@@ -113,12 +121,12 @@ export function CheckoutReviewStep({
           </p>
           {!shipping.sameAsShipping && shipping.billingLine1 && (
             <p className="font-sans text-[11px] text-ink-secondary pt-1">
-              Billing: {shipping.billingLine1}, {shipping.billingCity} — {shipping.billingPincode}
+              Billing: {shipping.billingLine1}, {shipping.billingCity}
+              {shipping.billingState ? `, ${shipping.billingState}` : ''} — {shipping.billingPincode}
             </p>
           )}
           <p className="font-sans text-xs font-medium text-brand-green pt-0.5">
-            {deliveryOption === 'express' ? 'Express Priority' : 'Standard Dispatch'} (
-            {shippingFee === 0 ? 'Complimentary' : formatPrice(shippingFee)})
+            {deliveryLabel} ({shippingFee === 0 ? 'Complimentary' : formatPrice(shippingFee)})
           </p>
         </div>
 
@@ -138,10 +146,13 @@ export function CheckoutReviewStep({
             </button>
           </div>
           <p className="font-sans text-sm font-medium text-ink">
-            {paymentMethod === 'cod'
-              ? 'Cash on Delivery (Simulated Demo)'
-              : 'Online Payment / UPI (Simulated Demo)'}
+            {formatPaymentMethodLabel(paymentMethod)}
           </p>
+          {paymentMethod === 'cod' && (
+            <p className="font-sans text-[11px] text-ink-secondary">
+              Your order is confirmed upon placement; payment settles upon doorstep delivery.
+            </p>
+          )}
           {notes ? (
             <p className="font-sans text-xs text-ink-secondary">
               Special Instructions: “{notes}”
@@ -183,6 +194,16 @@ export function CheckoutReviewStep({
             </li>
           ))}
         </ul>
+        {(discount > 0 || couponDiscount > 0) && (
+          <div className="mt-2.5 flex flex-wrap gap-3 font-sans text-xs text-brand-secondary">
+            {discount > 0 && <span>Catalogue Savings: -{formatPrice(discount)}</span>}
+            {couponDiscount > 0 && (
+              <span>
+                Coupon{couponCode ? ` (${couponCode})` : ''}: -{formatPrice(couponDiscount)}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {submissionError && (
@@ -231,8 +252,7 @@ export function CheckoutReviewStep({
         </div>
 
         <p className="font-sans text-xs text-center text-ink-secondary">
-          Your order details will be securely processed. (Client demo simulation — no real payment
-          or charge is executed.)
+          Your order details will be securely processed.
         </p>
       </div>
     </div>

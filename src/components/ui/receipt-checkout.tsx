@@ -1,38 +1,27 @@
 'use client';
-import { useRef, useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { motion } from 'framer-motion';
 import { RotateCcw } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import {
+  calculateReceipt,
+  toMinorUnits,
+  type ReceiptItem,
+  type ReceiptOrder,
+} from '@/utils/receiptCurrency';
 
-export type ReceiptItem = {
-  id: string;
-  name: string;
-  description?: string;
-  quantity: number;
-  /** Integer minor units, e.g. 785000 = ₹7,850.00 for INR (100 paise = ₹1). */
-  price: number;
-};
-
-export type ReceiptOrder = {
-  orderNumber: string;
-  items: ReceiptItem[];
-  subtotal: number;
-  shipping: number;
-  tax: number;
-  discount?: number;
-  couponDiscount?: number;
-  total: number;
-  currency: string;
-};
+export { calculateReceipt, toMinorUnits, type ReceiptItem, type ReceiptOrder };
 
 export type ReceiptCheckoutProps = {
   items: ReceiptItem[];
   storeName?: string;
   receiptHeading?: string;
-  orderNumber?: string;
+  orderNumber: string;
   orderDate?: string;
+  orderStatus?: string;
   customerName?: string;
   customerContact?: string;
+  shippingAddress?: string;
   currency?: string;
   locale?: string;
   shipping?: number;
@@ -42,61 +31,33 @@ export type ReceiptCheckoutProps = {
   /** Integer minor units of promo coupon deduction (optional). */
   couponDiscount?: number;
   couponCode?: string;
+  /** Authoritative order total in minor units (uses exact confirmed server/order total when provided). */
+  authoritativeTotalMinor?: number;
   paymentLabel?: string;
-  stampLabel?: string;
-  /** 'confirmation' prints immediately after order placement; 'interactive' renders Pay CTA. */
-  mode?: 'interactive' | 'confirmation';
-  /** Complete or redirect to your checkout here. Only resolve after success. */
-  onPay?: (order: ReceiptOrder) => Promise<void> | void;
+  paymentStatusLabel?: string;
+  transactionId?: string;
+  stampLabel?: 'PAID' | 'ORDER CONFIRMED' | 'ORDER RECEIVED' | string;
   successMessage?: string;
+  supportingMessage?: string;
   className?: string;
   style?: CSSProperties;
 };
 
-export function calculateReceipt(
-  items: ReceiptItem[],
-  shipping = 0,
-  tax = 0,
-  couponDiscount = 0
-) {
-  const valid = (value: number) => Number.isSafeInteger(value) && value >= 0;
-  if (
-    !items.length ||
-    !valid(shipping) ||
-    !valid(tax) ||
-    !valid(couponDiscount) ||
-    items.some(
-      (item) =>
-        !valid(item.price) ||
-        !Number.isSafeInteger(item.quantity) ||
-        item.quantity < 1
-    )
-  ) {
-    throw new Error(
-      'Provide at least one item, positive integer quantities, and non-negative integer amounts.'
-    );
-  }
-  const subtotal = items.reduce((sum, item) => sum + item.quantity * item.price, 0);
-  const total = Math.max(0, subtotal - couponDiscount + shipping + tax);
-  if (!Number.isSafeInteger(total)) {
-    throw new Error('Receipt total exceeds the supported range.');
-  }
-  return { subtotal, total };
-}
-
 /**
- * Animated thermal receipt printer tailored to Smart Fashion Stores (INR minor-unit safe).
- * Receives rupee prices converted to paise (e.g. ₹7,850 -> 785000) and prints via
- * en-IN locale formatting cleanly.
+ * Confirmation-only animated thermal receipt printer adapted for Smart Fashion Stores.
+ * Receives an already confirmed order snapshot with minor-unit (paise) INR amounts
+ * and replays the paper feed + stamp emergence smoothly.
  */
 export function ReceiptCheckout({
   items,
   storeName = 'SMART FASHION STORES',
   receiptHeading = 'ORDER CONFIRMATION',
-  orderNumber = '000128',
+  orderNumber,
   orderDate,
+  orderStatus = 'Confirmed',
   customerName,
   customerContact,
+  shippingAddress,
   currency = 'INR',
   locale = 'en-IN',
   shipping = 0,
@@ -104,23 +65,26 @@ export function ReceiptCheckout({
   discount = 0,
   couponDiscount = 0,
   couponCode,
+  authoritativeTotalMinor,
   paymentLabel,
+  paymentStatusLabel,
+  transactionId,
   stampLabel = 'ORDER CONFIRMED',
-  mode = 'interactive',
-  onPay,
-  successMessage = 'Your order has been successfully recorded.',
+  successMessage = 'Your order has been successfully placed.',
+  supportingMessage = "Thank you for choosing Smart Fashion Stores. We can't wait for you to experience your new ensemble.",
   className = '',
   style,
 }: ReceiptCheckoutProps) {
   const orderKey = JSON.stringify([
+    orderNumber,
     items,
     currency,
     shipping,
     tax,
     discount,
     couponDiscount,
-    orderNumber,
-    mode,
+    authoritativeTotalMinor,
+    stampLabel,
   ]);
 
   return (
@@ -131,8 +95,10 @@ export function ReceiptCheckout({
       receiptHeading={receiptHeading}
       orderNumber={orderNumber}
       orderDate={orderDate}
+      orderStatus={orderStatus}
       customerName={customerName}
       customerContact={customerContact}
+      shippingAddress={shippingAddress}
       currency={currency}
       locale={locale}
       shipping={shipping}
@@ -140,11 +106,13 @@ export function ReceiptCheckout({
       discount={discount}
       couponDiscount={couponDiscount}
       couponCode={couponCode}
+      authoritativeTotalMinor={authoritativeTotalMinor}
       paymentLabel={paymentLabel}
+      paymentStatusLabel={paymentStatusLabel}
+      transactionId={transactionId}
       stampLabel={stampLabel}
-      mode={mode}
-      onPay={onPay}
       successMessage={successMessage}
+      supportingMessage={supportingMessage}
       className={className}
       style={style}
     />
@@ -157,8 +125,10 @@ function ReceiptBody({
   receiptHeading,
   orderNumber,
   orderDate,
+  orderStatus,
   customerName,
   customerContact,
+  shippingAddress,
   currency,
   locale,
   shipping,
@@ -166,37 +136,60 @@ function ReceiptBody({
   discount,
   couponDiscount,
   couponCode,
+  authoritativeTotalMinor,
   paymentLabel,
+  paymentStatusLabel,
+  transactionId,
   stampLabel,
-  mode,
-  onPay,
   successMessage,
+  supportingMessage,
   className,
   style,
-}: ReceiptCheckoutProps & {
-  storeName: string;
-  receiptHeading: string;
-  orderNumber: string;
-  currency: string;
-  locale: string;
-  shipping: number;
-  tax: number;
-  discount: number;
-  couponDiscount: number;
-  stampLabel: string;
-  mode: 'interactive' | 'confirmation';
-  successMessage: string;
-  className: string;
-}) {
+}: Required<
+  Pick<
+    ReceiptCheckoutProps,
+    | 'items'
+    | 'storeName'
+    | 'receiptHeading'
+    | 'orderNumber'
+    | 'orderStatus'
+    | 'currency'
+    | 'locale'
+    | 'shipping'
+    | 'tax'
+    | 'discount'
+    | 'couponDiscount'
+    | 'stampLabel'
+    | 'successMessage'
+    | 'supportingMessage'
+    | 'className'
+  >
+> &
+  Pick<
+    ReceiptCheckoutProps,
+    | 'orderDate'
+    | 'customerName'
+    | 'customerContact'
+    | 'shippingAddress'
+    | 'couponCode'
+    | 'authoritativeTotalMinor'
+    | 'paymentLabel'
+    | 'paymentStatusLabel'
+    | 'transactionId'
+    | 'style'
+  >) {
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const [status, setStatus] = useState<'idle' | 'paying' | 'paid' | 'error'>(
-    mode === 'confirmation' ? 'paid' : 'idle'
-  );
   const [printCycle, setPrintCycle] = useState(0);
   const [instant, setInstant] = useState(false);
-  const busy = useRef(false);
 
-  const { subtotal, total } = calculateReceipt(items, shipping, tax, couponDiscount);
+  const { subtotal, total } = calculateReceipt(
+    items,
+    shipping,
+    tax,
+    couponDiscount,
+    authoritativeTotalMinor
+  );
+
   const formatter = new Intl.NumberFormat(locale, {
     style: 'currency',
     currency,
@@ -205,29 +198,6 @@ function ReceiptBody({
   });
   const factor = 10 ** (formatter.resolvedOptions().maximumFractionDigits ?? 2);
   const money = (amountMinor: number) => formatter.format(amountMinor / factor);
-
-  async function pay() {
-    if (busy.current || !onPay) return;
-    busy.current = true;
-    setStatus('paying');
-    try {
-      await onPay({
-        orderNumber,
-        items: items.map((item) => ({ ...item })),
-        subtotal,
-        shipping,
-        tax,
-        discount,
-        couponDiscount,
-        total,
-        currency,
-      });
-      setStatus('paid');
-    } catch {
-      busy.current = false;
-      setStatus('error');
-    }
-  }
 
   return (
     <div style={style} className={className}>
@@ -238,139 +208,153 @@ function ReceiptBody({
         className="sfs-receipt-checkout"
         aria-label={`${storeName} order confirmation receipt`}
       >
-      <style>{styles}</style>
+        <style>{styles}</style>
 
-      {/* Luxury Neutral Thermal Printer Housing */}
-      <div className="sfs-rt-printer" aria-hidden="true">
-        <div className="sfs-rt-printer-top">
-          <span className="sfs-rt-model">ATELIER DISPATCH TERMINAL</span>
-          <span className="sfs-rt-led-group">
-            <span className="sfs-rt-led-label">READY</span>
-            <span className="sfs-rt-light" />
-          </span>
+        {/* Neutral Metallic Atelier Dispatch Terminal */}
+        <div className="sfs-rt-printer" aria-hidden="true">
+          <div className="sfs-rt-printer-top">
+            <span className="sfs-rt-model">ATELIER DISPATCH TERMINAL</span>
+            <span className="sfs-rt-led-group">
+              <span className="sfs-rt-led-label">CONFIRMED</span>
+              <span className="sfs-rt-light" />
+            </span>
+          </div>
+          <div className="sfs-rt-slot" />
         </div>
-        <div className="sfs-rt-slot" />
-      </div>
 
-      {/* Animated Ivory Receipt Paper Feed */}
-      <div className="sfs-rt-feed">
-        <article
-          key={printCycle}
-          className={`sfs-rt-paper${instant || reducedMotion ? ' sfs-rt-instant' : ''}`}
-        >
-          <header className="sfs-rt-heading">
-            <p className="sfs-rt-brand">{storeName}</p>
-            <h2 className="sfs-rt-title">{receiptHeading}</h2>
-          </header>
+        {/* Animated Warm-Ivory Receipt Feed */}
+        <div className="sfs-rt-feed">
+          <article
+            key={printCycle}
+            className={`sfs-rt-paper${instant || reducedMotion ? ' sfs-rt-instant' : ''}`}
+          >
+            <header className="sfs-rt-heading">
+              <p className="sfs-rt-brand">{storeName}</p>
+              <h2 className="sfs-rt-title">{receiptHeading}</h2>
+            </header>
 
-          <div className="sfs-rt-meta">
-            <div>
-              <span className="sfs-rt-meta-k">ORDER NO.</span>
-              <span className="sfs-rt-meta-v">{orderNumber}</span>
-            </div>
-            <div className="text-right">
-              <span className="sfs-rt-meta-k">DATE</span>
-              <span className="sfs-rt-meta-v">{orderDate || 'TODAY'}</span>
-            </div>
-          </div>
-
-          {(customerName || customerContact || paymentLabel) && (
-            <div className="sfs-rt-customer">
-              {customerName && (
-                <div>
-                  <span>CUSTOMER</span>
-                  <strong>{customerName}</strong>
-                </div>
-              )}
-              {customerContact && (
-                <div>
-                  <span>CONTACT</span>
-                  <span>{customerContact}</span>
-                </div>
-              )}
-              {paymentLabel && (
-                <div>
-                  <span>PAYMENT</span>
-                  <span>{paymentLabel}</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="sfs-rt-columns" aria-hidden="true">
-            <span>ITEM / SILHOUETTE</span>
-            <span>AMOUNT</span>
-          </div>
-
-          <ul className="sfs-rt-items">
-            {items.map((item, index) => (
-              <li key={`${item.id}-${index}`}>
-                <span className="sfs-rt-index">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <div className="sfs-rt-product">
-                  <span>{item.name}</span>
-                  <small>
-                    {item.description ? `${item.description} · ` : ''}QTY {item.quantity}
-                  </small>
-                </div>
-                <span className="sfs-rt-price">{money(item.price * item.quantity)}</span>
-              </li>
-            ))}
-          </ul>
-
-          <dl className="sfs-rt-summary">
-            <div>
-              <dt>Subtotal</dt>
-              <dd>{money(subtotal)}</dd>
-            </div>
-            {discount > 0 && (
-              <div className="sfs-rt-savings">
-                <dt>Catalogue Savings</dt>
-                <dd>-{money(discount)}</dd>
-              </div>
-            )}
-            {couponDiscount > 0 && (
-              <div className="sfs-rt-savings">
-                <dt>Promo {couponCode ? `(${couponCode})` : ''}</dt>
-                <dd>-{money(couponDiscount)}</dd>
-              </div>
-            )}
-            <div>
-              <dt>Delivery</dt>
-              <dd>{shipping > 0 ? money(shipping) : 'Complimentary'}</dd>
-            </div>
-            {tax > 0 && (
+            <div className="sfs-rt-meta">
               <div>
-                <dt>Taxes (GST)</dt>
-                <dd>{money(tax)}</dd>
+                <span className="sfs-rt-meta-k">ORDER NO.</span>
+                <span className="sfs-rt-meta-v">#{orderNumber}</span>
+              </div>
+              <div>
+                <span className="sfs-rt-meta-k">STATUS</span>
+                <span className="sfs-rt-meta-v">{orderStatus}</span>
+              </div>
+              <div className="sfs-rt-meta-right">
+                <span className="sfs-rt-meta-k">DATE</span>
+                <span className="sfs-rt-meta-v">{orderDate || 'TODAY'}</span>
+              </div>
+            </div>
+
+            {(customerName ||
+              customerContact ||
+              shippingAddress ||
+              paymentLabel ||
+              paymentStatusLabel ||
+              transactionId) && (
+              <div className="sfs-rt-customer">
+                {customerName && (
+                  <div>
+                    <span>CUSTOMER</span>
+                    <strong>{customerName}</strong>
+                  </div>
+                )}
+                {customerContact && (
+                  <div>
+                    <span>CONTACT</span>
+                    <span>{customerContact}</span>
+                  </div>
+                )}
+                {shippingAddress && (
+                  <div>
+                    <span>SHIP TO</span>
+                    <span className="sfs-rt-wrap-right">{shippingAddress}</span>
+                  </div>
+                )}
+                {paymentLabel && (
+                  <div>
+                    <span>METHOD</span>
+                    <span>{paymentLabel}</span>
+                  </div>
+                )}
+                {paymentStatusLabel && (
+                  <div>
+                    <span>PAYMENT STATUS</span>
+                    <strong>{paymentStatusLabel}</strong>
+                  </div>
+                )}
+                {transactionId && (
+                  <div>
+                    <span>TXN REF</span>
+                    <span className="sfs-rt-wrap-right">{transactionId}</span>
+                  </div>
+                )}
               </div>
             )}
-            <div className="sfs-rt-total">
-              <dt>Total Payable</dt>
-              <dd>{money(total)}</dd>
+
+            <div className="sfs-rt-columns" aria-hidden="true">
+              <span>ITEM / DETAILS</span>
+              <span>AMOUNT</span>
             </div>
-          </dl>
 
-          {status !== 'paid' && onPay && (
-            <button
-              type="button"
-              className="sfs-rt-pay"
-              onClick={pay}
-              disabled={status === 'paying'}
-              aria-busy={status === 'paying'}
-            >
-              {status === 'paying'
-                ? 'Processing…'
-                : `${status === 'error' ? 'Try again' : 'Confirm Order'} · ${money(total)}`}
-            </button>
-          )}
+            <ul className="sfs-rt-items">
+              {items.map((item, index) => (
+                <li key={`${item.id}-${index}`}>
+                  <span className="sfs-rt-index">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                  <div className="sfs-rt-product">
+                    <span>{item.name}</span>
+                    <small>
+                      {item.sku ? `SKU: ${item.sku} · ` : ''}
+                      {item.description ? `${item.description} · ` : ''}
+                      {money(item.price)} × {item.quantity}
+                    </small>
+                  </div>
+                  <span className="sfs-rt-price">{money(item.price * item.quantity)}</span>
+                </li>
+              ))}
+            </ul>
 
-          <div className="sfs-rt-status" role="status" aria-live="polite" aria-atomic="true">
-            {status === 'paid' && (
+            <dl className="sfs-rt-summary">
+              <div>
+                <dt>Subtotal</dt>
+                <dd>{money(subtotal)}</dd>
+              </div>
+              {discount > 0 && (
+                <div className="sfs-rt-savings">
+                  <dt>Catalogue Savings</dt>
+                  <dd>-{money(discount)}</dd>
+                </div>
+              )}
+              {couponDiscount > 0 && (
+                <div className="sfs-rt-savings">
+                  <dt>Coupon {couponCode ? `(${couponCode})` : ''}</dt>
+                  <dd>-{money(couponDiscount)}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Delivery Charges</dt>
+                <dd>{shipping > 0 ? money(shipping) : 'Complimentary'}</dd>
+              </div>
+              {tax > 0 && (
+                <div>
+                  <dt>Applicable Taxes</dt>
+                  <dd>{money(tax)}</dd>
+                </div>
+              )}
+              <div className="sfs-rt-total">
+                <dt>Final Order Total</dt>
+                <dd>{money(total)}</dd>
+              </div>
+            </dl>
+
+            <div className="sfs-rt-status" role="status" aria-live="polite" aria-atomic="true">
               <motion.div
                 key={`stamp-${printCycle}`}
-                initial={reducedMotion ? false : { opacity: 0, scale: 0.88 }}
+                initial={reducedMotion || instant ? false : { opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{
                   delay: instant || reducedMotion ? 0 : 1.15,
@@ -379,27 +363,25 @@ function ReceiptBody({
                 }}
               >
                 <strong className="sfs-rt-stamp">{stampLabel}</strong>
-                <span className="sfs-rt-success-msg">{successMessage}</span>
+                <span className="sfs-rt-success-title">{successMessage}</span>
+                <span className="sfs-rt-success-msg">{supportingMessage}</span>
               </motion.div>
-            )}
-            {status === 'error' && 'Payment did not complete. Please try again.'}
-          </div>
-        </article>
-      </div>
+            </div>
+          </article>
+        </div>
 
-      {/* Subtle Replay Print Action */}
-      <button
-        type="button"
-        className="sfs-rt-reprint"
-        disabled={status === 'paying'}
-        onClick={(event) => {
-          setInstant(event.detail === 0);
-          setPrintCycle((value) => value + 1);
-        }}
-      >
-        <RotateCcw className="w-3 h-3" aria-hidden="true" />
-        <span>Replay print</span>
-      </button>
+        {/* Replay Print Animation Control */}
+        <button
+          type="button"
+          className="sfs-rt-reprint"
+          onClick={(event) => {
+            setInstant(event.detail === 0);
+            setPrintCycle((value) => value + 1);
+          }}
+        >
+          <RotateCcw className="w-3 h-3" aria-hidden="true" />
+          <span>Replay print</span>
+        </button>
       </motion.section>
     </div>
   );
@@ -407,11 +389,11 @@ function ReceiptBody({
 
 const styles = `
 .sfs-receipt-checkout {
-  --sfs-green: #263F12;
+  --sfs-green: #233F12;
   --sfs-sage: #5D852D;
-  --sfs-ink: #26351F;
+  --sfs-ink: #292B22;
   --sfs-muted: #6B7165;
-  width: min(100%, 460px);
+  width: min(100%, 480px);
   margin-inline: auto;
   position: relative;
   isolation: isolate;
@@ -438,8 +420,8 @@ const styles = `
     #b7b3a8 100%
   );
   box-shadow:
-    0 3px 6px rgba(38, 53, 31, 0.08),
-    0 14px 28px rgba(38, 53, 31, 0.14),
+    0 3px 6px rgba(35, 63, 18, 0.08),
+    0 14px 28px rgba(35, 63, 18, 0.14),
     inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 .sfs-rt-printer-top {
@@ -490,20 +472,20 @@ const styles = `
   position: relative;
   z-index: 4;
   margin: -34px auto 0;
-  width: 84%;
+  width: 85%;
   overflow: hidden;
   padding-bottom: 18px;
-  filter: drop-shadow(0 14px 16px rgba(38, 53, 31, 0.16));
+  filter: drop-shadow(0 14px 16px rgba(35, 63, 18, 0.15));
   pointer-events: none;
 }
 .sfs-rt-paper {
   pointer-events: auto;
-  background-color: #fbfaf2;
+  background-color: #f8f7ed;
   background-image:
-    linear-gradient(180deg, rgba(180, 176, 165, 0.42) 0, rgba(236, 234, 224, 0.7) 10px, #fdfcf6 34px, #faf8ee 72%, #f1efe3 100%),
-    repeating-linear-gradient(0deg, rgba(38, 53, 31, 0.014) 0px, rgba(38, 53, 31, 0.014) 1px, transparent 1px, transparent 4px);
+    linear-gradient(180deg, rgba(180, 176, 165, 0.42) 0, rgba(236, 234, 224, 0.7) 10px, #fdfcf6 34px, #f8f7ed 72%, #efede1 100%),
+    repeating-linear-gradient(0deg, rgba(35, 63, 18, 0.014) 0px, rgba(35, 63, 18, 0.014) 1px, transparent 1px, transparent 4px);
   padding: 22px 20px 24px;
-  border-inline: 1px solid rgba(217, 212, 195, 0.7);
+  border-inline: 1px solid rgba(217, 212, 195, 0.8);
   clip-path: polygon(
     0 0,
     100% 0,
@@ -583,17 +565,20 @@ const styles = `
   color: var(--sfs-sage);
 }
 .sfs-rt-meta {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   border-block: 1.5px dashed #b9b4a3;
   padding: 7px 0;
-  font-size: 10.5px;
+  font-size: 10px;
   letter-spacing: 0.04em;
+}
+.sfs-rt-meta-right {
+  text-align: right;
 }
 .sfs-rt-meta-k {
   display: block;
-  font-size: 9px;
+  font-size: 8.5px;
   color: var(--sfs-muted);
 }
 .sfs-rt-meta-v {
@@ -601,21 +586,29 @@ const styles = `
   font-weight: 700;
   color: var(--sfs-ink);
   margin-top: 1px;
+  overflow-wrap: anywhere;
 }
 .sfs-rt-customer {
-  padding: 7px 0;
+  padding: 8px 0;
   border-bottom: 1px dashed #d5d0c0;
-  font-size: 10.5px;
+  font-size: 10px;
   display: grid;
-  gap: 3px;
+  gap: 4px;
 }
 .sfs-rt-customer > div {
   display: flex;
   justify-content: space-between;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 12px;
 }
 .sfs-rt-customer > div > span:first-child {
   color: var(--sfs-muted);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.sfs-rt-wrap-right {
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 .sfs-rt-columns {
   display: flex;
@@ -658,9 +651,9 @@ const styles = `
 }
 .sfs-rt-product small {
   display: block;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 500;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   color: var(--sfs-muted);
   margin-top: 2px;
 }
@@ -691,35 +684,11 @@ const styles = `
 }
 .sfs-rt-summary .sfs-rt-total {
   font-weight: 700;
-  font-size: 15px;
+  font-size: 14.5px;
   border-top: 1px solid #c9c4b4;
   margin-top: 9px;
   padding-top: 10px;
   color: var(--sfs-ink);
-}
-.sfs-rt-pay {
-  font-family: var(--font-sans), 'DM Sans', system-ui, sans-serif;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  display: block;
-  width: 100%;
-  border: 0;
-  border-radius: 4px;
-  padding: 13px 16px;
-  margin-top: 10px;
-  color: #fff;
-  background: var(--sfs-green);
-  cursor: pointer;
-  transition: transform 140ms ease, background 160ms ease;
-}
-.sfs-rt-pay:hover:not(:disabled) {
-  background: #1e320e;
-}
-.sfs-rt-pay:disabled {
-  opacity: 0.65;
-  cursor: default;
 }
 .sfs-rt-status {
   font-size: 10.5px;
@@ -729,7 +698,7 @@ const styles = `
 }
 .sfs-rt-stamp {
   display: inline-block;
-  margin: 0 auto 6px;
+  margin: 0 auto 8px;
   padding: 4px 12px;
   border: 2px solid var(--sfs-green);
   border-radius: 3px;
@@ -739,11 +708,20 @@ const styles = `
   font-weight: 700;
   letter-spacing: 0.2em;
 }
+.sfs-rt-success-title {
+  display: block;
+  font-family: var(--font-sans), 'DM Sans', system-ui, sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--sfs-ink);
+}
 .sfs-rt-success-msg {
   display: block;
+  font-family: var(--font-sans), 'DM Sans', system-ui, sans-serif;
   color: var(--sfs-muted);
-  font-size: 10px;
-  margin-top: 2px;
+  font-size: 10.5px;
+  margin-top: 3px;
+  line-height: 1.45;
 }
 .sfs-rt-reprint {
   display: inline-flex;
@@ -764,7 +742,7 @@ const styles = `
   padding: 6px 12px;
   transition: color 150ms ease;
 }
-.sfs-rt-reprint:hover:not(:disabled) {
+.sfs-rt-reprint:hover {
   color: var(--sfs-green);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -774,10 +752,16 @@ const styles = `
 }
 @media (max-width: 420px) {
   .sfs-rt-feed {
-    width: 88%;
+    width: 90%;
   }
   .sfs-rt-paper {
-    padding: 18px 16px 20px;
+    padding: 18px 14px 20px;
+  }
+  .sfs-rt-product {
+    font-size: 11px;
+  }
+  .sfs-rt-price {
+    font-size: 11px;
   }
 }
 `;
