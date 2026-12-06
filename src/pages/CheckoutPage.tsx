@@ -655,8 +655,30 @@ export default function CheckoutPage() {
             },
             theme: { color: '#233F12' },
             modal: {
-              ondismiss: () =>
-                reject(new Error('Payment modal was closed before payment completed.')),
+              ondismiss: async () => {
+                try {
+                  const statusRes = await razorpayApi.getOrderStatus({
+                    order_id: wcCheckoutRes.order_id,
+                    order_key: wcCheckoutRes.order_key,
+                  });
+                  if (statusRes.is_paid) {
+                    finalizeOrderSuccess(
+                      {
+                        ...baseOrder,
+                        paymentStatus: 'paid',
+                        transactionId: rpOrder.razorpay_order_id,
+                      },
+                      usedIsolatedBuyNow,
+                      savedSessionSnapshot
+                    );
+                    resolve();
+                    return;
+                  }
+                } catch {
+                  // Fall through to standard dismissal error
+                }
+                reject(new Error('Payment modal was closed before payment completed.'));
+              },
             },
             handler: async (response: {
               razorpay_order_id: string;
