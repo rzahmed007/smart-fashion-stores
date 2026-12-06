@@ -15,6 +15,9 @@ export interface ColorVariant {
   hex: string;
   image?: string;
   railImage?: string;
+  price?: number;
+  originalPrice?: number;
+  sizes?: SizeStock[];
 }
 
 export interface SizeStock {
