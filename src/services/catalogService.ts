@@ -9,6 +9,8 @@ export type SortOption =
   | 'price-desc'
   | 'rating';
 
+export type AvailabilityFilter = 'all' | 'in-stock' | 'out-of-stock';
+
 export interface ProductFilterCriteria {
   query?: string;
   categories?: CategorySlug[];
@@ -20,8 +22,14 @@ export interface ProductFilterCriteria {
   fabrics?: string[];
   occasions?: OccasionType[];
   inStockOnly?: boolean;
+  availability?: AvailabilityFilter;
   newArrivalsOnly?: boolean;
   sort?: SortOption;
+}
+
+function isProductInStock(product: Product): boolean {
+  if (!product.sizes || product.sizes.length === 0) return true;
+  return product.sizes.some((s) => s.inStock && s.stockCount > 0);
 }
 
 const FABRIC_FAMILIES = ['Chanderi', 'Cotton', 'Silk', 'Linen', 'Banarasi', 'Velvet'] as const;
@@ -122,24 +130,69 @@ export const catalogService = {
   getFilterFacets() {
     const colorMap = new Map<string, string>();
     const sizeSet = new Set<ProductSize>();
+    const fabricSet = new Set<string>();
+    const occasionSet = new Set<OccasionType>();
+    const categoryCountMap = new Map<string, number>();
+    let minPrice = Infinity;
+    let maxPrice = 0;
+    let inStockCount = 0;
+    let outOfStockCount = 0;
+    let hasRatings = false;
+    let hasBestSellers = false;
 
     for (const p of PRODUCTS) {
-      for (const c of p.colors) {
+      if (typeof p.price === 'number') {
+        if (p.price < minPrice) minPrice = p.price;
+        if (p.price > maxPrice) maxPrice = p.price;
+      }
+      if (p.rating > 0) hasRatings = true;
+      if (p.isBestSeller) hasBestSellers = true;
+      if (isProductInStock(p)) inStockCount += 1;
+      else outOfStockCount += 1;
+
+      if (p.categorySlug) {
+        categoryCountMap.set(p.categorySlug, (categoryCountMap.get(p.categorySlug) ?? 0) + 1);
+      }
+      if (p.fabric?.trim()) {
+        // Group cleanly by primary fabric keyword if available, else full label
+        const matchedFamily = FABRIC_FAMILIES.find((fam) =>
+          p.fabric.toLowerCase().includes(fam.toLowerCase())
+        );
+        fabricSet.add(matchedFamily ?? p.fabric.trim());
+      }
+      for (const occ of p.occasion ?? []) {
+        occasionSet.add(occ);
+      }
+      for (const c of p.colors ?? []) {
         if (!colorMap.has(c.name)) colorMap.set(c.name, c.hex);
       }
-      for (const s of p.sizes) {
+      for (const s of p.sizes ?? []) {
         sizeSet.add(s.size);
       }
     }
 
     const orderedSizes: ProductSize[] = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size'];
+    const safeMin = Number.isFinite(minPrice) ? Math.floor(minPrice / 100) * 100 : 0;
+    const safeMax = maxPrice > 0 ? Math.ceil(maxPrice / 100) * 100 : 15000;
+
     return {
-      categories: CATEGORIES,
+      categories: CATEGORIES.map((c) => ({
+        ...c,
+        actualCount: categoryCountMap.get(c.slug) ?? 0,
+      })),
       collections: COLLECTIONS,
       colors: Array.from(colorMap.entries()).map(([name, hex]) => ({ name, hex })),
       sizes: orderedSizes.filter((s) => sizeSet.has(s)),
-      fabrics: [...FABRIC_FAMILIES],
-      occasions: ['Daily Wear', 'Festive Wear', 'Party Wear', 'Wedding Wear'] as OccasionType[],
+      fabrics: Array.from(fabricSet),
+      occasions: Array.from(occasionSet),
+      priceBounds: { min: safeMin, max: Math.max(safeMin + 500, safeMax) },
+      availability: {
+        inStockCount,
+        outOfStockCount,
+        hasOutOfStock: outOfStockCount > 0,
+      },
+      hasRatings,
+      hasBestSellers,
     };
   },
 
@@ -205,8 +258,10 @@ export const catalogService = {
       );
     }
 
-    if (criteria.inStockOnly) {
-      result = result.filter((p) => p.sizes.some((s) => s.inStock && s.stockCount > 0));
+    if (criteria.availability === 'in-stock' || criteria.inStockOnly) {
+      result = result.filter((p) => isProductInStock(p));
+    } else if (criteria.availability === 'out-of-stock') {
+      result = result.filter((p) => !isProductInStock(p));
     }
 
     switch (criteria.sort) {

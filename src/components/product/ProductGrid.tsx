@@ -12,12 +12,20 @@ interface ProductGridProps {
   products: Product[];
   className?: string;
   preset?: ScrollRevealPreset;
+  gridCols?: 2 | 3 | 4;
 }
+
+const GRID_COLUMNS_CLASS: Record<2 | 3 | 4, string> = {
+  2: 'grid-cols-2 md:grid-cols-2 lg:grid-cols-2',
+  3: 'grid-cols-2 md:grid-cols-3 lg:grid-cols-3',
+  4: 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4',
+};
 
 export function ProductGrid({
   products,
   className,
   preset = 'product-grid',
+  gridCols = 4,
 }: ProductGridProps) {
   const itemsKey = useMemo(() => products.map((p) => p.id).join('|'), [products]);
 
@@ -27,7 +35,8 @@ export function ProductGrid({
       itemCount={products.length}
       itemsKey={itemsKey}
       className={cn(
-        'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6',
+        'grid gap-3 sm:gap-5 lg:gap-6',
+        GRID_COLUMNS_CLASS[gridCols],
         className
       )}
     >

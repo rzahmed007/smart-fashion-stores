@@ -180,3 +180,24 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+.sfs-dual-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.sfs-dual-range::-moz-range-thumb {
+  pointer-events: auto;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 9999px;
+  opacity: 0;
+  cursor: pointer;
+}

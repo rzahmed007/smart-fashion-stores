@@ -18,14 +18,17 @@ export function QuickShopModal() {
 
   const [selectedColor, setSelectedColor] = useState<ColorVariant | null>(null);
   const [selectedSize, setSelectedSize] = useState<ProductSize | null>(null);
+  const [activeImageUrl, setActiveImageUrl] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [addedFeedback, setAddedFeedback] = useState(false);
 
   useEffect(() => {
     if (quickShopProduct) {
-      setSelectedColor(quickShopProduct.colors[0] ?? null);
-      const firstAvailable = quickShopProduct.sizes.find((s) => s.inStock)?.size ?? null;
+      const initialColor = quickShopProduct.colors[0] ?? null;
+      setSelectedColor(initialColor);
+      setActiveImageUrl(initialColor?.image || quickShopProduct.images?.[0] || null);
+      const firstAvailable = quickShopProduct.sizes.find((s) => s.inStock && s.stockCount > 0)?.size ?? null;
       setSelectedSize(firstAvailable);
       setQuantity(1);
       setError(null);
@@ -36,10 +39,21 @@ export function QuickShopModal() {
   if (!quickShopProduct) return null;
 
   const activeColor = selectedColor ?? quickShopProduct.colors[0];
-  const displayImage = activeColor?.image || quickShopProduct.images[0];
+  const galleryImages = Array.from(
+    new Set(
+      [
+        activeColor?.image,
+        ...(quickShopProduct.images ?? []),
+      ].filter((src): src is string => Boolean(src))
+    )
+  );
+  const displayImage = activeImageUrl || galleryImages[0] || '/images/hero-1.jpg';
   const discountPercent = quickShopProduct.originalPrice
     ? calculateDiscountPercent(quickShopProduct.originalPrice, quickShopProduct.price)
     : 0;
+  const hasAnyStock =
+    quickShopProduct.sizes.length === 0 ||
+    quickShopProduct.sizes.some((s) => s.inStock && s.stockCount > 0);
   const selectedSizeStock =
     quickShopProduct.sizes.find((s) => s.size === selectedSize)?.stockCount ?? 10;
 
@@ -84,28 +98,72 @@ export function QuickShopModal() {
               <X className="w-4 h-4" />
             </Dialog.Close>
 
-            {/* Product Visual */}
-            <div className="md:col-span-5 bg-[#F1EFE4] aspect-[3/4] md:aspect-auto md:min-h-[460px] overflow-hidden">
-              <img
-                src={displayImage}
-                alt={quickShopProduct.name}
-                className="h-full w-full object-cover object-top"
-              />
+            {/* Product Visual & Thumbnail Gallery */}
+            <div className="md:col-span-5 bg-[#F4F1EA] flex flex-col justify-between">
+              <div className="aspect-[3/4] md:aspect-auto md:flex-1 md:min-h-[420px] overflow-hidden">
+                <img
+                  src={displayImage}
+                  alt={quickShopProduct.name}
+                  className="h-full w-full object-cover object-top"
+                />
+              </div>
+              {galleryImages.length > 1 && (
+                <div className="flex items-center gap-2 p-3 border-t border-border/60 bg-ivory/80 overflow-x-auto">
+                  {galleryImages.map((imgUrl, idx) => {
+                    const isActive = imgUrl === displayImage;
+                    return (
+                      <button
+                        key={imgUrl}
+                        type="button"
+                        onClick={() => setActiveImageUrl(imgUrl)}
+                        aria-label={`View image ${idx + 1} of ${quickShopProduct.name}`}
+                        className={`h-14 w-11 shrink-0 overflow-hidden rounded-[3px] border transition-all ${
+                          isActive
+                            ? 'border-brand-green ring-1 ring-brand-green'
+                            : 'border-border opacity-75 hover:opacity-100'
+                        }`}
+                      >
+                        <img
+                          src={imgUrl}
+                          alt=""
+                          className="h-full w-full object-cover object-top"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Product Selection */}
             <div className="md:col-span-7 p-5 sm:p-7 flex flex-col justify-between gap-5">
               <div className="space-y-4">
                 <div>
-                  <p className="typo-label text-[11px] tracking-[0.14em] text-brand-secondary">
-                    {quickShopProduct.category} · {quickShopProduct.sku}
-                  </p>
+                  <div className="flex items-center justify-between gap-2 pr-8">
+                    <p className="typo-label text-[11px] tracking-[0.14em] text-brand-secondary">
+                      {quickShopProduct.category} · {quickShopProduct.sku}
+                    </p>
+                    <span
+                      className={`font-sans text-[10px] font-medium uppercase tracking-[0.1em] px-2 py-0.5 rounded-[2px] border ${
+                        hasAnyStock
+                          ? 'border-brand-green/25 bg-brand-green/5 text-brand-green'
+                          : 'border-border bg-ivory text-ink-secondary'
+                      }`}
+                    >
+                      {hasAnyStock ? 'In Stock' : 'Out of Stock'}
+                    </span>
+                  </div>
                   <Dialog.Title className="mt-1 typo-product-title text-2xl sm:text-[28px] text-ink pr-8">
                     {quickShopProduct.name}
                   </Dialog.Title>
                   <Dialog.Description className="mt-1 font-sans text-xs text-ink-secondary">
                     {quickShopProduct.fabric}
                   </Dialog.Description>
+                  {quickShopProduct.description && (
+                    <p className="mt-2 font-sans text-xs leading-relaxed text-ink-secondary line-clamp-2">
+                      {quickShopProduct.description}
+                    </p>
+                  )}
                 </div>
 
                 {/* Price */}
@@ -130,7 +188,10 @@ export function QuickShopModal() {
                   <ColorSelector
                     colors={quickShopProduct.colors}
                     selectedColor={activeColor}
-                    onSelect={setSelectedColor}
+                    onSelect={(color) => {
+                      setSelectedColor(color);
+                      if (color.image) setActiveImageUrl(color.image);
+                    }}
                   />
                 )}
 
@@ -191,27 +252,39 @@ export function QuickShopModal() {
               </div>
 
               <div className="space-y-3 pt-2">
+                {addedFeedback && (
+                  <div
+                    role="status"
+                    className="flex items-center gap-2 rounded-[4px] border border-brand-green/30 bg-brand-green/5 px-3 py-2 font-sans text-xs font-medium text-brand-green"
+                  >
+                    <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Added to Bag — opening your shopping bag…</span>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 gap-3">
                   <Button
                     type="button"
                     variant="outline"
                     size="lg"
+                    disabled={!hasAnyStock}
                     onClick={() => handleAdd(false)}
                     className="w-full"
                   >
                     {addedFeedback ? (
                       <>
                         <Check className="w-4 h-4" />
-                        <span>Added</span>
+                        <span>Added to Bag</span>
                       </>
                     ) : (
-                      <span>Add to Bag</span>
+                      <span>{hasAnyStock ? 'Add to Bag' : 'Out of Stock'}</span>
                     )}
                   </Button>
                   <Button
                     type="button"
                     variant="primary"
                     size="lg"
+                    disabled={!hasAnyStock}
                     onClick={() => handleAdd(true)}
                     className="w-full"
                   >

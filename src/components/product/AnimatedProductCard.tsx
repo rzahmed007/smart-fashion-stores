@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Heart, ShoppingBag } from 'lucide-react';
+import { Heart, ShoppingBag, Check } from 'lucide-react';
 import type { Product } from '@/types';
 import { useWishlistStore } from '@/store/useWishlistStore';
+import { useCartStore } from '@/store/useCartStore';
 import { useUIStore } from '@/store/useUIStore';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import {
@@ -34,18 +35,59 @@ export function AnimatedProductCard({
   className,
 }: AnimatedProductCardProps) {
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
+  const [justAdded, setJustAdded] = useState(false);
+  const addedTimerRef = useRef<number | null>(null);
   const { productIds, toggleWishlist } = useWishlistStore();
+  const addItem = useCartStore((s) => s.addItem);
   const openQuickShop = useUIStore((s) => s.openQuickShop);
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
+  useEffect(() => {
+    return () => {
+      if (addedTimerRef.current) window.clearTimeout(addedTimerRef.current);
+    };
+  }, []);
+
   const isWishlisted = productIds.includes(product.id);
-  const activeColor = product.colors[selectedColorIdx] ?? product.colors[0];
-  const primaryImage = activeColor?.image || product.images[0];
-  const secondaryImage = product.images[1] || product.images[0];
+  const colors = product.colors ?? [];
+  const sizes = product.sizes ?? [];
+  const activeColor = colors[selectedColorIdx] ?? colors[0];
+  const fallbackImage = '/images/hero-1.jpg';
+  const primaryImage = activeColor?.image || product.images?.[0] || fallbackImage;
+  const secondaryImage = product.images?.[1] || product.images?.[0];
   const hasSecondary = Boolean(secondaryImage && secondaryImage !== primaryImage);
-  const discountPercent = product.originalPrice
-    ? calculateDiscountPercent(product.originalPrice, product.price)
-    : 0;
+  const discountPercent =
+    product.originalPrice && product.originalPrice > product.price
+      ? calculateDiscountPercent(product.originalPrice, product.price)
+      : 0;
+
+  const inStockSizes = sizes.filter((s) => s.inStock && s.stockCount > 0);
+  const isInStock = sizes.length === 0 || inStockSizes.length > 0;
+  const totalStock = sizes.reduce((sum, s) => sum + (s.inStock ? s.stockCount : 0), 0);
+  const isLowStock = isInStock && sizes.length > 0 && totalStock <= 4;
+  const isSimpleProduct = isInStock && colors.length <= 1 && inStockSizes.length <= 1;
+
+  const editorialBadge = !isInStock
+    ? 'Out of Stock'
+    : product.badge ?? (discountPercent > 0 ? 'Sale' : undefined);
+
+  const handleQuickAction = () => {
+    if (!isInStock) return;
+    if (isSimpleProduct) {
+      const targetColor = activeColor ?? {
+        name: 'Standard',
+        hex: '#203F12',
+        image: primaryImage,
+      };
+      const targetSize = inStockSizes[0]?.size ?? 'M';
+      addItem(product, targetColor, targetSize, 1);
+      setJustAdded(true);
+      if (addedTimerRef.current) window.clearTimeout(addedTimerRef.current);
+      addedTimerRef.current = window.setTimeout(() => setJustAdded(false), 1800);
+      return;
+    }
+    openQuickShop(product);
+  };
 
   return (
     <InteractiveCard
@@ -55,7 +97,7 @@ export function AnimatedProductCard({
     >
       <article className="group/card relative flex h-full flex-col">
         {/* 3:4 Portrait Image Container */}
-        <div className="relative aspect-[3/4] w-full overflow-hidden rounded-t-[4px] bg-[#F1EFE4]">
+        <div className="relative aspect-[3/4] w-full overflow-hidden rounded-t-[4px] bg-[#F4F1EA]">
           <img
             src={primaryImage}
             alt={product.name}
@@ -63,6 +105,7 @@ export function AnimatedProductCard({
             decoding="async"
             className={cn(
               'h-full w-full object-cover object-top transition-[transform,opacity] duration-[600ms] will-change-transform',
+              !isInStock && 'opacity-75 grayscale-[20%]',
               !reducedMotion && 'group-hover/card:scale-[1.055]',
               hasSecondary && 'group-hover/card:opacity-0'
             )}
@@ -93,7 +136,7 @@ export function AnimatedProductCard({
           />
 
           {/* Top-left editorial badge */}
-          {product.badge && (
+          {editorialBadge && (
             <InteractiveCardItem
               translateZ={14}
               as="span"
@@ -102,12 +145,16 @@ export function AnimatedProductCard({
               <span
                 className={cn(
                   'inline-block px-2.5 py-1 rounded-[2px] typo-label text-[9.5px] tracking-[0.12em]',
-                  product.badge === 'Best Seller'
+                  editorialBadge === 'Best Seller'
                     ? 'bg-brand-green text-white'
+                    : editorialBadge === 'Sale'
+                    ? 'bg-brand-secondary text-white'
+                    : editorialBadge === 'Out of Stock'
+                    ? 'bg-ivory/95 text-ink-secondary border border-border'
                     : 'bg-ivory/95 text-brand-green border border-border'
                 )}
               >
-                {product.badge}
+                {editorialBadge}
               </span>
             </InteractiveCardItem>
           )}
@@ -140,20 +187,54 @@ export function AnimatedProductCard({
             </motion.button>
           </InteractiveCardItem>
 
-          {/* Quick Shop Bar (desktop smooth upward reveal + always accessible touch target below lg) */}
+          {/* Quick Add / Select Options Bar */}
           <div
             className={cn(
               'absolute inset-x-2.5 bottom-2.5 z-20 transition-all duration-300 ease-out',
-              'lg:translate-y-2.5 lg:opacity-0 lg:group-hover/card:translate-y-0 lg:group-hover/card:opacity-100 lg:group-focus-within/card:translate-y-0 lg:group-focus-within/card:opacity-100'
+              !justAdded &&
+                'lg:translate-y-2.5 lg:opacity-0 lg:group-hover/card:translate-y-0 lg:group-hover/card:opacity-100 lg:group-focus-within/card:translate-y-0 lg:group-focus-within/card:opacity-100'
             )}
           >
             <button
               type="button"
-              onClick={() => openQuickShop(product)}
-              className="w-full h-9 rounded-[4px] bg-ivory/95 backdrop-blur-sm border border-brand-green/25 text-brand-green hover:bg-brand-green hover:text-white hover:border-brand-green font-sans text-xs font-medium uppercase tracking-[0.12em] flex items-center justify-center gap-1.5 transition-all duration-200 shadow-sm"
+              disabled={!isInStock}
+              onClick={handleQuickAction}
+              aria-label={
+                !isInStock
+                  ? `${product.name} is out of stock`
+                  : isSimpleProduct
+                  ? `Quick add ${product.name} to bag`
+                  : `Select options for ${product.name}`
+              }
+              className={cn(
+                'w-full h-9 rounded-[4px] backdrop-blur-sm border font-sans text-xs font-medium uppercase tracking-[0.12em] flex items-center justify-center gap-1.5 transition-all duration-200 shadow-sm',
+                !isInStock
+                  ? 'bg-ivory/90 border-border text-ink-secondary cursor-not-allowed'
+                  : justAdded
+                  ? 'bg-brand-green border-brand-green text-white'
+                  : 'bg-ivory/95 border-brand-green/25 text-brand-green hover:bg-brand-green hover:text-white hover:border-brand-green'
+              )}
             >
-              <ShoppingBag className="w-3.5 h-3.5 transition-transform duration-200 group-hover/card:-translate-y-[0.5px]" aria-hidden="true" />
-              <span>Quick Shop</span>
+              {justAdded ? (
+                <>
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Added to Bag</span>
+                </>
+              ) : (
+                <>
+                  <ShoppingBag
+                    className="w-3.5 h-3.5 transition-transform duration-200 group-hover/card:-translate-y-[0.5px]"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {!isInStock
+                      ? 'Out of Stock'
+                      : isSimpleProduct
+                      ? 'Quick Add'
+                      : 'Select Options'}
+                  </span>
+                </>
+              )}
             </button>
           </div>
         </div>
@@ -161,9 +242,16 @@ export function AnimatedProductCard({
         {/* Product Metadata (stable layout, clean typography hierarchy) */}
         <div className="flex flex-1 flex-col justify-between p-3 sm:p-4 gap-2.5 bg-white rounded-b-[4px] border-t border-border/40">
           <div>
-            <p className="typo-label text-[10px] tracking-[0.14em] text-ink-secondary truncate">
-              {product.category}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="typo-label text-[10px] tracking-[0.14em] text-ink-secondary truncate">
+                {product.category}
+              </p>
+              {isLowStock && (
+                <span className="font-sans text-[10px] font-medium text-brand-secondary shrink-0">
+                  Only {totalStock} left
+                </span>
+              )}
+            </div>
             <Link
               to={`/product/${product.slug}`}
               className="mt-1 block typo-product-title text-[16.5px] sm:text-[18.5px] text-ink hover:text-brand-green transition-colors duration-200 line-clamp-2"
@@ -174,27 +262,29 @@ export function AnimatedProductCard({
 
           <div className="space-y-2.5">
             {/* Available Colors */}
-            <div className="flex items-center gap-2">
-              {product.colors.map((color, idx) => (
-                <button
-                  key={color.name}
-                  type="button"
-                  onClick={() => setSelectedColorIdx(idx)}
-                  title={color.name}
-                  aria-label={`Preview ${color.name}`}
-                  className={cn(
-                    'h-4 w-4 rounded-full border border-black/15 transition-all',
-                    selectedColorIdx === idx
-                      ? 'ring-1 ring-brand-green ring-offset-2 ring-offset-white'
-                      : 'opacity-80 hover:opacity-100'
-                  )}
-                  style={{ backgroundColor: color.hex }}
-                />
-              ))}
-              <span className="font-sans text-[11px] text-ink-secondary truncate">
-                {activeColor?.name}
-              </span>
-            </div>
+            {colors.length > 0 && (
+              <div className="flex items-center gap-2">
+                {colors.map((color, idx) => (
+                  <button
+                    key={color.name}
+                    type="button"
+                    onClick={() => setSelectedColorIdx(idx)}
+                    title={color.name}
+                    aria-label={`Preview ${color.name}`}
+                    className={cn(
+                      'h-4 w-4 rounded-full border border-black/15 transition-all',
+                      selectedColorIdx === idx
+                        ? 'ring-1 ring-brand-green ring-offset-2 ring-offset-white'
+                        : 'opacity-80 hover:opacity-100'
+                    )}
+                    style={{ backgroundColor: color.hex }}
+                  />
+                ))}
+                <span className="font-sans text-[11px] text-ink-secondary truncate">
+                  {activeColor?.name}
+                </span>
+              </div>
+            )}
 
             {/* Price Row */}
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 pt-0.5">
