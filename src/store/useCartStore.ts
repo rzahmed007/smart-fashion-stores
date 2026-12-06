@@ -330,8 +330,19 @@ export const useCartStore = create<CartState>()(
       },
 
       clearCart: () => {
-        woocommerceApi.clearCartSession();
+        const serverKeys = (get().wcCart?.items ?? [])
+          .map((item) => item.key)
+          .filter(Boolean);
         set({ items: [], wcCart: null, cartError: null });
+        if (serverKeys.length > 0) {
+          void Promise.allSettled(
+            serverKeys.map((key) => woocommerceApi.removeCartItem(key))
+          ).finally(() => {
+            woocommerceApi.clearCartSession();
+          });
+        } else {
+          woocommerceApi.clearCartSession();
+        }
       },
 
       setLastOrder: (order) => set({ lastOrder: order }),
