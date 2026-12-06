@@ -1,6 +1,28 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import {
+  IntroLogoReveal,
+  StaticLogoFallback,
+} from '@/components/layout/IntroLogoReveal';
 import { MainLayout } from '@/components/layout/MainLayout';
+
+const INTRO_SESSION_KEY = 'sfs_intro_played';
+
+function shouldPlaySessionIntro(): boolean {
+  try {
+    return window.sessionStorage.getItem(INTRO_SESSION_KEY) !== '1';
+  } catch {
+    return false;
+  }
+}
+
+function markSessionIntroPlayed(): void {
+  try {
+    window.sessionStorage.setItem(INTRO_SESSION_KEY, '1');
+  } catch {
+    // Ignore storage restrictions
+  }
+}
 
 const HomePage = lazy(() => import('@/pages/HomePage'));
 const ShopPage = lazy(() => import('@/pages/ShopPage'));
@@ -63,20 +85,22 @@ function RouteEffects() {
 }
 
 function PageLoader() {
-  return (
-    <div className="min-h-[60vh] flex items-center justify-center bg-ivory">
-      <p className="font-serif text-xl text-brand-green tracking-wide">
-        Smart Fashion Stores…
-      </p>
-    </div>
-  );
+  return <StaticLogoFallback />;
 }
 
 export function AppRouter() {
+  const [showIntro, setShowIntro] = useState<boolean>(() => shouldPlaySessionIntro());
+
+  const handleIntroComplete = useCallback(() => {
+    markSessionIntroPlayed();
+    setShowIntro(false);
+  }, []);
+
   return (
     <BrowserRouter>
       <RouteEffects />
-      <Suspense fallback={<PageLoader />}>
+      {showIntro && <IntroLogoReveal onComplete={handleIntroComplete} />}
+      <Suspense fallback={showIntro ? null : <PageLoader />}>
         <Routes>
           <Route element={<MainLayout />}>
             <Route path="/" element={<HomePage />} />
