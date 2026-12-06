@@ -32,7 +32,7 @@ export function AnnouncementBar() {
           <ChevronLeft className="w-3.5 h-3.5" />
         </button>
 
-        <p className="font-sans text-[11px] sm:text-xs font-normal tracking-[0.08em] text-center truncate">
+        <p className="min-w-0 flex-1 font-sans text-[11px] sm:text-xs font-normal tracking-[0.08em] text-center truncate">
           {ANNOUNCEMENTS[index]}
         </p>
 

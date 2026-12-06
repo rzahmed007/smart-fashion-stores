@@ -121,9 +121,20 @@ export const PRODUCTS: Product[] = [
     price: 7850,
     originalPrice: 9200,
     images: ['/images/salwar-suit-emerald.jpg', '/images/sage-chanderi-detail.jpg'],
+    railImage: '/images/rail/salwar-suit-emerald.png',
     colors: [
-      { name: 'Forest Emerald', hex: '#263F12', image: '/images/salwar-suit-emerald.jpg' },
-      { name: 'Sage Mist', hex: '#97A38A', image: '/images/sage-chanderi-detail.jpg' },
+      {
+        name: 'Forest Emerald',
+        hex: '#263F12',
+        image: '/images/salwar-suit-emerald.jpg',
+        railImage: '/images/rail/salwar-suit-emerald.png',
+      },
+      {
+        name: 'Sage Mist',
+        hex: '#97A38A',
+        image: '/images/sage-chanderi-detail.jpg',
+        railImage: '/images/rail/sage-chanderi-detail.png',
+      },
     ],
     sizes: [
       { size: 'XS', inStock: true, stockCount: 4 },
@@ -155,9 +166,20 @@ export const PRODUCTS: Product[] = [
     price: 3250,
     originalPrice: 3800,
     images: ['/images/kurti-ivory-sage.jpg', '/images/sage-chanderi-detail.jpg'],
+    railImage: '/images/rail/kurti-ivory-sage.png',
     colors: [
-      { name: 'Ivory Sage', hex: '#ECE9D8', image: '/images/kurti-ivory-sage.jpg' },
-      { name: 'Olive Leaf', hex: '#5D852D', image: '/images/rtw-olive-set.jpg' },
+      {
+        name: 'Ivory Sage',
+        hex: '#ECE9D8',
+        image: '/images/kurti-ivory-sage.jpg',
+        railImage: '/images/rail/kurti-ivory-sage.png',
+      },
+      {
+        name: 'Olive Leaf',
+        hex: '#5D852D',
+        image: '/images/rtw-olive-set.jpg',
+        railImage: '/images/rail/rtw-olive-set.png',
+      },
     ],
     sizes: [
       { size: 'XS', inStock: true, stockCount: 6 },
@@ -190,9 +212,20 @@ export const PRODUCTS: Product[] = [
     price: 4450,
     originalPrice: 5200,
     images: ['/images/smart-moss-kurta.jpg', '/images/rtw-olive-set.jpg'],
+    railImage: '/images/rail/smart-moss-kurta.png',
     colors: [
-      { name: 'Deep Moss', hex: '#263F12', image: '/images/smart-moss-kurta.jpg' },
-      { name: 'Olive', hex: '#5D852D', image: '/images/rtw-olive-set.jpg' },
+      {
+        name: 'Deep Moss',
+        hex: '#263F12',
+        image: '/images/smart-moss-kurta.jpg',
+        railImage: '/images/rail/smart-moss-kurta.png',
+      },
+      {
+        name: 'Olive',
+        hex: '#5D852D',
+        image: '/images/rtw-olive-set.jpg',
+        railImage: '/images/rail/rtw-olive-set.png',
+      },
     ],
     sizes: [
       { size: 'XS', inStock: false, stockCount: 0 },
@@ -225,9 +258,20 @@ export const PRODUCTS: Product[] = [
     price: 11400,
     originalPrice: 13500,
     images: ['/images/festive-banarasi-sharara.jpg', '/images/wedding-olive-velvet.jpg'],
+    railImage: '/images/rail/festive-banarasi-sharara.png',
     colors: [
-      { name: 'Royal Emerald', hex: '#1F4722', image: '/images/festive-banarasi-sharara.jpg' },
-      { name: 'Antique Olive', hex: '#4D5D33', image: '/images/wedding-olive-velvet.jpg' },
+      {
+        name: 'Royal Emerald',
+        hex: '#1F4722',
+        image: '/images/festive-banarasi-sharara.jpg',
+        railImage: '/images/rail/festive-banarasi-sharara.png',
+      },
+      {
+        name: 'Antique Olive',
+        hex: '#4D5D33',
+        image: '/images/wedding-olive-velvet.jpg',
+        railImage: '/images/rail/wedding-olive-velvet.png',
+      },
     ],
     sizes: [
       { size: 'XS', inStock: true, stockCount: 2 },
@@ -259,9 +303,20 @@ export const PRODUCTS: Product[] = [
     collectionSlug: 'ready-to-wear',
     price: 4190,
     images: ['/images/rtw-olive-set.jpg', '/images/ready-to-wear-banner.jpg'],
+    railImage: '/images/rail/rtw-olive-set.png',
     colors: [
-      { name: 'Sage Olive', hex: '#5D852D', image: '/images/rtw-olive-set.jpg' },
-      { name: 'Ivory Cream', hex: '#F3EFE0', image: '/images/kurti-ivory-sage.jpg' },
+      {
+        name: 'Sage Olive',
+        hex: '#5D852D',
+        image: '/images/rtw-olive-set.jpg',
+        railImage: '/images/rail/rtw-olive-set.png',
+      },
+      {
+        name: 'Ivory Cream',
+        hex: '#F3EFE0',
+        image: '/images/kurti-ivory-sage.jpg',
+        railImage: '/images/rail/kurti-ivory-sage.png',
+      },
     ],
     sizes: [
       { size: 'XS', inStock: true, stockCount: 5 },
@@ -322,9 +377,20 @@ export const PRODUCTS: Product[] = [
     price: 9850,
     originalPrice: 11500,
     images: ['/images/wedding-olive-velvet.jpg', '/images/festive-banarasi-sharara.jpg'],
+    railImage: '/images/rail/wedding-olive-velvet.png',
     colors: [
-      { name: 'Deep Olive', hex: '#3D4B27', image: '/images/wedding-olive-velvet.jpg' },
-      { name: 'Forest Green', hex: '#263F12', image: '/images/salwar-suit-emerald.jpg' },
+      {
+        name: 'Deep Olive',
+        hex: '#3D4B27',
+        image: '/images/wedding-olive-velvet.jpg',
+        railImage: '/images/rail/wedding-olive-velvet.png',
+      },
+      {
+        name: 'Forest Green',
+        hex: '#263F12',
+        image: '/images/salwar-suit-emerald.jpg',
+        railImage: '/images/rail/salwar-suit-emerald.png',
+      },
     ],
     sizes: [
       { size: 'XS', inStock: true, stockCount: 2 },
@@ -356,9 +422,20 @@ export const PRODUCTS: Product[] = [
     price: 2890,
     originalPrice: 3400,
     images: ['/images/sage-chanderi-detail.jpg', '/images/kurti-ivory-sage.jpg'],
+    railImage: '/images/rail/sage-chanderi-detail.png',
     colors: [
-      { name: 'Sage Leaf', hex: '#97A38A', image: '/images/sage-chanderi-detail.jpg' },
-      { name: 'Ivory', hex: '#FAF9F0', image: '/images/kurti-ivory-sage.jpg' },
+      {
+        name: 'Sage Leaf',
+        hex: '#97A38A',
+        image: '/images/sage-chanderi-detail.jpg',
+        railImage: '/images/rail/sage-chanderi-detail.png',
+      },
+      {
+        name: 'Ivory',
+        hex: '#FAF9F0',
+        image: '/images/kurti-ivory-sage.jpg',
+        railImage: '/images/rail/kurti-ivory-sage.png',
+      },
     ],
     sizes: [
       { size: 'XS', inStock: true, stockCount: 5 },

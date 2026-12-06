@@ -1,8 +1,14 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { IntroSequenceProvider } from '@/context/IntroSequenceContext';
+import {
+  IntroLogoReveal,
+  StaticLogoFallback,
+} from '@/components/layout/IntroLogoReveal';
 import { MainLayout } from '@/components/layout/MainLayout';
+import { AuthSplitShell } from '@/components/auth/AuthSplitShell';
+import HomePage from '@/pages/HomePage';
 
-const HomePage = lazy(() => import('@/pages/HomePage'));
 const ShopPage = lazy(() => import('@/pages/ShopPage'));
 const ProductDetailsPage = lazy(() => import('@/pages/ProductDetailsPage'));
 const WishlistPage = lazy(() => import('@/pages/WishlistPage'));
@@ -63,20 +69,16 @@ function RouteEffects() {
 }
 
 function PageLoader() {
-  return (
-    <div className="min-h-[60vh] flex items-center justify-center bg-ivory">
-      <p className="font-serif text-xl text-brand-green tracking-wide">
-        Smart Fashion Stores…
-      </p>
-    </div>
-  );
+  return <StaticLogoFallback />;
 }
 
 export function AppRouter() {
   return (
     <BrowserRouter>
-      <RouteEffects />
-      <Suspense fallback={<PageLoader />}>
+      <IntroSequenceProvider>
+        <RouteEffects />
+        <IntroLogoReveal />
+        <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route element={<MainLayout />}>
             <Route path="/" element={<HomePage />} />
@@ -90,9 +92,11 @@ export function AppRouter() {
             <Route path="/cart" element={<CartPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/order-success" element={<OrderSuccessPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route element={<AuthSplitShell />}>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            </Route>
             <Route path="/account" element={<AccountPage />} />
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/orders/:orderId" element={<OrderDetailsPage />} />
@@ -107,7 +111,8 @@ export function AppRouter() {
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>
-      </Suspense>
+        </Suspense>
+      </IntroSequenceProvider>
     </BrowserRouter>
   );
 }

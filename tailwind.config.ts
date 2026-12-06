@@ -18,8 +18,10 @@ const config: Config = {
         border: '#DDE2D4',
       },
       fontFamily: {
-        serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
-        sans: ['Jost', 'Inter', 'system-ui', 'sans-serif'],
+        serif: ['var(--font-display)', '"Cormorant Garamond"', 'Georgia', 'serif'],
+        display: ['var(--font-display)', '"Cormorant Garamond"', 'Georgia', 'serif'],
+        label: ['var(--font-label)', 'Marcellus', 'Georgia', 'serif'],
+        sans: ['var(--font-sans)', '"DM Sans"', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
         sm: '4px',

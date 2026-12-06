@@ -38,7 +38,7 @@ export function CartDrawer() {
           {/* Header */}
           <div className="flex items-center justify-between border-b border-border px-5 py-4 bg-white">
             <div>
-              <Dialog.Title className="font-serif text-2xl font-medium text-ink">
+              <Dialog.Title className="typo-heading text-2xl text-ink">
                 Shopping Bag
               </Dialog.Title>
               <Dialog.Description className="font-sans text-xs text-ink-secondary">
@@ -106,7 +106,7 @@ export function CartDrawer() {
                             <Link
                               to={`/product/${item.slug}`}
                               onClick={closeCart}
-                              className="font-serif text-base font-medium leading-snug text-ink hover:text-brand-green line-clamp-2"
+                              className="typo-product-title text-base text-ink hover:text-brand-green line-clamp-2"
                             >
                               {item.name}
                             </Link>

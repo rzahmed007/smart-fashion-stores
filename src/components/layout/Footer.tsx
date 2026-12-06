@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Facebook, Instagram, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
+import { FooterCrowdSection } from '@/components/layout/FooterCrowdSection';
 
 const SHOP_LINKS = [
   { label: 'New Arrivals', to: '/new-arrivals' },
@@ -32,11 +33,12 @@ const PAYMENT_LABELS = ['UPI', 'Visa', 'Mastercard', 'RuPay', 'Razorpay', 'COD']
 export function Footer() {
   return (
     <footer className="bg-brand-green text-ivory pb-20 lg:pb-0">
+      <FooterCrowdSection />
       <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8 pt-14 pb-10">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 pb-12 border-b border-white/15">
           {/* Brand Column */}
           <div className="lg:col-span-4 space-y-4">
-            <BrandLogo variant="light" showTagline />
+            <BrandLogo variant="light" size="footer" />
             <p className="font-sans text-sm leading-relaxed text-ivory/80 max-w-sm">
               Contemporary Indian ethnic wear designed with heritage weaves, refined silhouettes,
               and thoughtful tailoring for the sharp modern woman.
@@ -90,7 +92,7 @@ export function Footer() {
 
           {/* Shop Categories */}
           <div className="lg:col-span-3">
-            <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.18em] text-ivory/90 mb-4">
+            <h3 className="typo-label text-xs text-ivory/90 mb-4">
               Shop Categories
             </h3>
             <ul className="space-y-2.5">
@@ -109,7 +111,7 @@ export function Footer() {
 
           {/* Customer Care */}
           <div className="lg:col-span-2">
-            <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.18em] text-ivory/90 mb-4">
+            <h3 className="typo-label text-xs text-ivory/90 mb-4">
               Customer Care
             </h3>
             <ul className="space-y-2.5">
@@ -128,7 +130,7 @@ export function Footer() {
 
           {/* Policies */}
           <div className="lg:col-span-3">
-            <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.18em] text-ivory/90 mb-4">
+            <h3 className="typo-label text-xs text-ivory/90 mb-4">
               Policies & Terms
             </h3>
             <ul className="space-y-2.5">
