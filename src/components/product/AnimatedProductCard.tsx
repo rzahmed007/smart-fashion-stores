@@ -118,10 +118,17 @@ export function AnimatedProductCard({
         {/* 3:4 Portrait Image Container */}
         <div className="relative aspect-[3/4] w-full overflow-hidden md:rounded-t-[4px] bg-[#F4F1EA]">
           <img
-            src={primaryImage}
+            src={primaryImage || 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800"><rect width="600" height="800" fill="%23F4F1EA"/></svg>'}
             alt={product.name}
             loading={priorityImage ? 'eager' : 'lazy'}
             decoding="async"
+            onError={(e) => {
+              const img = e.currentTarget;
+              if (img.dataset.fallbackApplied) return;
+              img.dataset.fallbackApplied = '1';
+              img.src =
+                'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800"><rect width="600" height="800" fill="%23F4F1EA"/></svg>';
+            }}
             className={cn(
               'h-full w-full object-cover object-top transition-[transform,opacity] duration-[600ms] will-change-transform',
               !isInStock && 'opacity-75 grayscale-[20%]',
