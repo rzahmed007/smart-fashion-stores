@@ -12,21 +12,49 @@ import {
 export type IntroPhase = 'playing' | 'exiting' | 'done';
 
 interface IntroSequenceContextValue {
-  /** Current stage of the coordinated brand intro -> homepage sequence. */
+  /** Current lifecycle stage of the brand intro curtain -> homepage entrance. */
   introPhase: IntroPhase;
-  /** True only when this page mount began with the session intro active. */
+  /** Flips true after initial DOM paint (double-rAF), ensuring CSS keyframes start at 0ms. */
+  animationsReady: boolean;
+  /** True only when this load started with the full animated intro active. */
   shouldChoreographEntrance: boolean;
-  /** Advances cleanly when reduced-motion or intro completion fires. */
+  /** Mirrors prefers-reduced-motion media query cleanly. */
   prefersReducedMotion: boolean;
 }
 
-const INTRO_SESSION_KEY = 'sfs_intro_played';
+const INTRO_SESSION_KEY = 'sfs_brand_intro_v2_played';
+const DEV_FORCE_STORAGE_KEY = 'sfs_dev_force_intro';
 
-function readInitialIntroFlag(): boolean {
+function isDevEnvironment(): boolean {
+  const meta = import.meta as unknown as { env?: { DEV?: boolean } };
+  if (meta.env?.DEV === true) return true;
+  if (typeof window !== 'undefined') {
+    const h = window.location.hostname;
+    return h === 'localhost' || h === '127.0.0.1';
+  }
+  return false;
+}
+
+function isDevForcedIntro(): boolean {
+  if (!isDevEnvironment() || typeof window === 'undefined') return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('intro') === '1' || params.get('replayIntro') === '1') {
+      return true;
+    }
+    return window.localStorage.getItem(DEV_FORCE_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function readShouldPlayIntroOnMount(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (isDevForcedIntro()) return true;
   try {
     return window.sessionStorage.getItem(INTRO_SESSION_KEY) !== '1';
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -34,7 +62,7 @@ function writeIntroPlayedFlag(): void {
   try {
     window.sessionStorage.setItem(INTRO_SESSION_KEY, '1');
   } catch {
-    // Ignore storage restrictions in private modes
+    // Ignore storage restrictions in private browsing modes
   }
 }
 
@@ -45,23 +73,50 @@ function readReducedMotion(): boolean {
 
 const IntroSequenceContext = createContext<IntroSequenceContextValue>({
   introPhase: 'done',
+  animationsReady: true,
   shouldChoreographEntrance: false,
   prefersReducedMotion: false,
 });
 
 export function IntroSequenceProvider({ children }: { children: ReactNode }) {
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(readReducedMotion);
+  const [shouldPlaySession] = useState<boolean>(() => readShouldPlayIntroOnMount());
+  const [introPhase, setIntroPhase] = useState<IntroPhase>(() =>
+    shouldPlaySession ? 'playing' : 'done'
+  );
+  const [animationsReady, setAnimationsReady] = useState<boolean>(() => !shouldPlaySession);
 
-  // Determine once on initial session load whether the intro overlay plays.
-  const [shouldPlaySession] = useState<boolean>(() => readInitialIntroFlag());
+  // Synced to the painted frame when animationsReady becomes true (immune to StrictMode double-mount)
+  const timelineStartRef = useRef<number | null>(null);
 
-  const [introPhase, setIntroPhase] = useState<IntroPhase>(() => {
-    if (!shouldPlaySession) return 'done';
-    return 'playing';
-  });
-
-  // Track wall-clock start across React StrictMode double-mounts so timers stay accurate.
-  const sequenceStartRef = useRef<number | null>(null);
+  // Expose a convenient development helper on window for QA/testing
+  useEffect(() => {
+    if (!isDevEnvironment() || typeof window === 'undefined') return;
+    const w = window as unknown as {
+      __replayIntro?: () => void;
+      __setForceIntro?: (enabled: boolean) => void;
+    };
+    w.__replayIntro = () => {
+      try {
+        window.sessionStorage.removeItem(INTRO_SESSION_KEY);
+      } catch {
+        // Ignore
+      }
+      window.location.reload();
+    };
+    w.__setForceIntro = (enabled: boolean) => {
+      try {
+        if (enabled) window.localStorage.setItem(DEV_FORCE_STORAGE_KEY, '1');
+        else window.localStorage.removeItem(DEV_FORCE_STORAGE_KEY);
+      } catch {
+        // Ignore
+      }
+    };
+    return () => {
+      delete w.__replayIntro;
+      delete w.__setForceIntro;
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -71,21 +126,47 @@ export function IntroSequenceProvider({ children }: { children: ReactNode }) {
     return () => mql.removeEventListener('change', onChange);
   }, []);
 
+  // Wait for two animation frames after mount before starting both CSS animations
+  // and JS exit timers, preventing homepage layout cost or StrictMode from eating Stage 1.
+  useEffect(() => {
+    if (!shouldPlaySession || introPhase !== 'playing' || animationsReady) return;
+
+    let raf1 = 0;
+    let raf2 = 0;
+    let cancelled = false;
+
+    raf1 = window.requestAnimationFrame(() => {
+      if (cancelled) return;
+      raf2 = window.requestAnimationFrame(() => {
+        if (cancelled) return;
+        timelineStartRef.current = performance.now();
+        setAnimationsReady(true);
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      if (raf1) window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [shouldPlaySession, introPhase, animationsReady]);
+
   const markComplete = useCallback(() => {
     writeIntroPlayedFlag();
     setIntroPhase('done');
   }, []);
 
+  // Schedule exit & completion strictly relative to timelineStartRef after animationsReady flips true.
   useEffect(() => {
-    if (!shouldPlaySession || introPhase === 'done') return;
+    if (!shouldPlaySession || !animationsReady || introPhase === 'done') return;
 
-    if (sequenceStartRef.current === null) {
-      sequenceStartRef.current = performance.now();
+    if (timelineStartRef.current === null) {
+      timelineStartRef.current = performance.now();
     }
-    const elapsed = performance.now() - sequenceStartRef.current;
+    const elapsed = performance.now() - timelineStartRef.current;
 
-    const exitTargetMs = prefersReducedMotion ? 180 : 1550;
-    const doneTargetMs = prefersReducedMotion ? 380 : 1960;
+    const exitTargetMs = prefersReducedMotion ? 700 : 1560;
+    const doneTargetMs = prefersReducedMotion ? 960 : 1980;
 
     const exitDelay = Math.max(0, exitTargetMs - elapsed);
     const doneDelay = Math.max(0, doneTargetMs - elapsed);
@@ -102,15 +183,16 @@ export function IntroSequenceProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(exitTimer);
       window.clearTimeout(doneTimer);
     };
-  }, [shouldPlaySession, introPhase, prefersReducedMotion, markComplete]);
+  }, [shouldPlaySession, animationsReady, introPhase, prefersReducedMotion, markComplete]);
 
   const value = useMemo<IntroSequenceContextValue>(
     () => ({
       introPhase,
+      animationsReady,
       shouldChoreographEntrance: shouldPlaySession && !prefersReducedMotion,
       prefersReducedMotion,
     }),
-    [introPhase, shouldPlaySession, prefersReducedMotion]
+    [introPhase, animationsReady, shouldPlaySession, prefersReducedMotion]
   );
 
   return (

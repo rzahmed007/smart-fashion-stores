@@ -287,7 +287,8 @@ export function ClothingRailHero({
 
   // Unified 60fps animation loop: ambient float/sway, periodic wave, cursor proximity, and spring settle
   useEffect(() => {
-    if (reducedMotion || isTabHidden || !isInView || railProducts.length === 0) {
+    const holdForIntro = shouldChoreographEntrance && introPhase === 'playing';
+    if (reducedMotion || holdForIntro || isTabHidden || !isInView || railProducts.length === 0) {
       swingRefs.current.forEach((el) => {
         if (el) el.style.transform = 'rotateZ(0deg)';
       });
@@ -379,7 +380,15 @@ export function ClothingRailHero({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [reducedMotion, isTabHidden, isInView, railProducts.length, isFinePointer]);
+  }, [
+    reducedMotion,
+    shouldChoreographEntrance,
+    introPhase,
+    isTabHidden,
+    isInView,
+    railProducts.length,
+    isFinePointer,
+  ]);
 
   // Automatic showcase sliding (4.2s cadence, pauses on interaction, resumes after idle)
   const isAutoplayPaused = isExplicitlyPaused || isIdlePaused;

@@ -238,7 +238,7 @@ const RIGHT_DOTS_MASK_CIRCLES = [
  * 1550–1960ms: Coordinated vertical curtain lift revealing live homepage beneath
  */
 export function IntroLogoReveal() {
-  const { introPhase, prefersReducedMotion } = useIntroSequence();
+  const { introPhase, animationsReady, prefersReducedMotion } = useIntroSequence();
 
   if (introPhase === 'done') {
     return null;
@@ -250,6 +250,7 @@ export function IntroLogoReveal() {
     <div
       data-testid="intro-logo-screen"
       data-phase={introPhase}
+      data-ready={animationsReady ? '1' : '0'}
       role="status"
       aria-label="Loading Smart Fashion Stores"
       style={{
@@ -261,6 +262,7 @@ export function IntroLogoReveal() {
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: '#F8F7EE',
+        zIndex: 9999,
         transform: isExiting
           ? prefersReducedMotion
             ? 'translate3d(0, 0, 0)'
@@ -268,11 +270,11 @@ export function IntroLogoReveal() {
           : 'translate3d(0, 0, 0)',
         opacity: isExiting && prefersReducedMotion ? 0 : 1,
         transition: prefersReducedMotion
-          ? 'opacity 200ms ease-out'
-          : 'transform 410ms cubic-bezier(0.76, 0, 0.24, 1)',
+          ? 'opacity 240ms ease-out'
+          : 'transform 420ms cubic-bezier(0.76, 0, 0.24, 1)',
         willChange: 'transform, opacity',
       }}
-      className="z-[100] overflow-hidden select-none pointer-events-auto border-b border-[#DDDCCF]/65 shadow-[0_24px_48px_rgba(38,63,25,0.08)]"
+      className="overflow-hidden select-none pointer-events-auto border-b border-[#DDDCCF]/65 shadow-[0_24px_48px_rgba(38,63,25,0.08)]"
     >
       {/* Sized proportionally: 170px mobile, 200px tablet, 240px desktop */}
       <div
@@ -285,7 +287,8 @@ export function IntroLogoReveal() {
         }}
         className="w-[170px] sm:w-[200px] lg:w-[240px] aspect-[1280/1156] flex items-center justify-center shrink-0"
       >
-        <div className="sfs-emblem-stage w-full h-full">
+        <div className={`w-full h-full ${animationsReady ? 'sfs-svg-active' : 'sfs-svg-idle'}`}>
+          <div className="sfs-emblem-stage w-full h-full">
           <svg
             data-testid="intro-logo-svg"
             viewBox="0 0 1280 1156"
@@ -504,6 +507,7 @@ export function IntroLogoReveal() {
               </g>
             )}
           </svg>
+        </div>
         </div>
       </div>
     </div>
