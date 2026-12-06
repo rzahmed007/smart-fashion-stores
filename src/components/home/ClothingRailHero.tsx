@@ -307,8 +307,7 @@ export function ClothingRailHero({
       const src =
         colorObj?.railImage ||
         item.railImage ||
-        colorObj?.image ||
-        item.images[0];
+        '/images/rail/salwar-suit-emerald.png';
       if (src) {
         const img = new Image();
         img.src = src;
@@ -841,9 +840,7 @@ export function ClothingRailHero({
                 const garmentSrc =
                   prodColor?.railImage ||
                   product.railImage ||
-                  prodColor?.image ||
-                  product.images[0] ||
-                  '';
+                  '/images/rail/salwar-suit-emerald.png';
 
                 return (
                   <RailGarmentHanger
