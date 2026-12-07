@@ -10,8 +10,9 @@ export interface WhatsAppSubscriptionResponse {
 
 export const subscriptionService = {
   async subscribeWhatsApp(
-    _payload: WhatsAppSubscriptionPayload
+    payload: WhatsAppSubscriptionPayload
   ): Promise<WhatsAppSubscriptionResponse> {
+    void payload;
     return {
       success: false,
       message:
