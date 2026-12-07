@@ -1,0 +1,16 @@
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Do not rewrite existing files or directories (images, JS, CSS, robots.txt, sitemap.xml)
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # Do not serve index.html for missing static assets
+  RewriteRule ^assets/ - [R=404,L]
+  RewriteRule \.(js|css|png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|ttf|map|json)$ - [R=404,L]
+
+  # Fallback all other routes to React SPA index.html
+  RewriteRule ^ index.html [L]
+</IfModule>
