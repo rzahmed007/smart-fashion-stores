@@ -10,4 +10,4 @@ Disallow: /login
 Disallow: /register
 Disallow: /forgot-password
 
-Sitemap: https://smartfashionstore.in/sitemap.xml
+Sitemap: https://smartfashionstores.in/sitemap.xml
