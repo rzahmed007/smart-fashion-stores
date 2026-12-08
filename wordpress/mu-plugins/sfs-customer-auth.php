@@ -10,12 +10,21 @@ if (!defined('ABSPATH')) {
 }
 
 function sfs_allowed_origins(): array {
-    return [
+    $origins = [
         'https://smartfashionstores.in',
         'https://www.smartfashionstores.in',
-        'http://localhost:5173',
-        'http://127.0.0.1:5173',
     ];
+
+    $is_dev_env = (function_exists('wp_get_environment_type') && in_array(wp_get_environment_type(), ['local', 'development', 'staging'], true))
+        || (defined('WP_DEBUG') && WP_DEBUG)
+        || (defined('SFS_ALLOW_LOCAL_CORS') && SFS_ALLOW_LOCAL_CORS);
+
+    if ($is_dev_env) {
+        $origins[] = 'http://localhost:5173';
+        $origins[] = 'http://127.0.0.1:5173';
+    }
+
+    return $origins;
 }
 
 function sfs_is_sfs_route_obj($request): bool {
@@ -37,32 +46,76 @@ function sfs_is_strict_customer($user): bool {
     return in_array('customer', $roles, true);
 }
 
+function sfs_split_full_name(string $full_name): array {
+    $clean = trim(preg_replace('/\s+/', ' ', $full_name) ?? '');
+    if ($clean === '') {
+        return ['first_name' => '', 'last_name' => ''];
+    }
+    $parts = explode(' ', $clean, 2);
+    return [
+        'first_name' => $parts[0],
+        'last_name' => $parts[1] ?? '',
+    ];
+}
+
+function sfs_build_customer_profile(WP_User $user): array {
+    $full_name = trim($user->first_name . ' ' . $user->last_name);
+    if ($full_name === '') {
+        $full_name = $user->display_name;
+    }
+    return [
+        'id' => $user->ID,
+        'fullName' => $full_name,
+        'email' => $user->user_email,
+        'phone' => (string) get_user_meta($user->ID, 'billing_phone', true),
+    ];
+}
+
+function sfs_emit_logged_in_cookie(string $value, int $expires): void {
+    if (!defined('LOGGED_IN_COOKIE') || headers_sent()) {
+        return;
+    }
+    $secure = is_ssl();
+    setcookie(LOGGED_IN_COOKIE, $value, [
+        'expires'  => $expires,
+        'path'     => defined('COOKIEPATH') ? COOKIEPATH : '/',
+        'domain'   => defined('COOKIE_DOMAIN') ? COOKIE_DOMAIN : '',
+        'secure'   => $secure,
+        'httponly' => true,
+        'samesite' => $secure ? 'None' : 'Lax',
+    ]);
+}
+
+function sfs_clear_auth_cookies(): void {
+    if (function_exists('wp_destroy_current_session')) {
+        wp_destroy_current_session();
+    }
+    if (defined('LOGGED_IN_COOKIE')) {
+        sfs_emit_logged_in_cookie('', time() - YEAR_IN_SECONDS);
+        unset($_COOKIE[LOGGED_IN_COOKIE]);
+    }
+    $user_id = get_current_user_id();
+    wp_set_current_user(0);
+    do_action('wp_logout', $user_id);
+}
+
 /**
  * Explicitly creates a WP_Session_Tokens session, binds the exact token to the
  * current request's LOGGED_IN_COOKIE so wp_create_nonce('wp_rest') uses the
- * same session token, and sets the auth cookie.
+ * same session token, and sets the auth cookie once with consistent attributes.
  */
 function sfs_init_customer_session(int $user_id, bool $remember = true): string {
     $expiration = time() + ($remember ? 14 * DAY_IN_SECONDS : 2 * DAY_IN_SECONDS);
+    $expire = $remember ? $expiration : 0;
     $manager = WP_Session_Tokens::get_instance($user_id);
     $token = $manager->create($expiration);
 
     wp_set_current_user($user_id);
-    wp_set_auth_cookie($user_id, $remember, is_ssl(), $token);
 
     if (defined('LOGGED_IN_COOKIE')) {
         $logged_in_cookie = wp_generate_auth_cookie($user_id, $expiration, 'logged_in', $token);
         $_COOKIE[LOGGED_IN_COOKIE] = $logged_in_cookie;
-        if (is_ssl() && !headers_sent()) {
-            setcookie(LOGGED_IN_COOKIE, $logged_in_cookie, [
-                'expires'  => $remember ? $expiration : 0,
-                'path'     => defined('COOKIEPATH') ? COOKIEPATH : '/',
-                'domain'   => defined('COOKIE_DOMAIN') ? COOKIE_DOMAIN : '',
-                'secure'   => true,
-                'httponly' => true,
-                'samesite' => 'None',
-            ]);
-        }
+        sfs_emit_logged_in_cookie($logged_in_cookie, $expire);
     }
 
     return wp_create_nonce('wp_rest');
@@ -120,9 +173,10 @@ add_action('rest_api_init', function () {
             header_remove('Access-Control-Allow-Credentials');
             header('Cache-Control: private, no-store, no-cache, must-revalidate');
             header('Pragma: no-cache');
+            header('X-LiteSpeed-Cache-Control: no-cache');
+            header('Vary: Origin', false);
             if ($origin && in_array($origin, sfs_allowed_origins(), true)) {
                 header('Access-Control-Allow-Origin: ' . $origin);
-                header('Vary: Origin');
                 header('Access-Control-Allow-Credentials: true');
                 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
                 header('Access-Control-Allow-Headers: Content-Type, X-WP-Nonce');
@@ -155,12 +209,7 @@ add_action('rest_api_init', function () {
             wp_set_current_user($user_id);
             return rest_ensure_response([
                 'authenticated' => true,
-                'user' => [
-                    'id' => $user->ID,
-                    'fullName' => trim($user->first_name . ' ' . $user->last_name) ?: $user->display_name,
-                    'email' => $user->user_email,
-                    'phone' => get_user_meta($user->ID, 'billing_phone', true),
-                ],
+                'user' => sfs_build_customer_profile($user),
                 'nonce' => wp_create_nonce('wp_rest'),
             ]);
         },
@@ -186,7 +235,12 @@ add_action('rest_api_init', function () {
                 return new WP_Error('registration_failed', 'Unable to complete registration with that email.', ['status' => 409]);
             }
 
-            $user_id = wc_create_new_customer($email, $email, $password, ['first_name' => $full_name]);
+            $name_parts = sfs_split_full_name($full_name);
+            $user_id = wc_create_new_customer($email, $email, $password, [
+                'first_name' => $name_parts['first_name'],
+                'last_name' => $name_parts['last_name'],
+                'display_name' => $full_name,
+            ]);
             if (is_wp_error($user_id)) {
                 return $user_id;
             }
@@ -195,14 +249,17 @@ add_action('rest_api_init', function () {
             }
 
             $nonce = sfs_init_customer_session($user_id, true);
+            $created_user = get_userdata($user_id);
 
             return rest_ensure_response([
-                'user' => [
-                    'id' => $user_id,
-                    'fullName' => $full_name,
-                    'email' => $email,
-                    'phone' => $phone,
-                ],
+                'user' => $created_user instanceof WP_User
+                    ? sfs_build_customer_profile($created_user)
+                    : [
+                        'id' => $user_id,
+                        'fullName' => $full_name,
+                        'email' => $email,
+                        'phone' => $phone,
+                    ],
                 'nonce' => $nonce,
             ]);
         },
@@ -229,12 +286,7 @@ add_action('rest_api_init', function () {
             $nonce = sfs_init_customer_session($user->ID, $remember);
 
             return rest_ensure_response([
-                'user' => [
-                    'id' => $user->ID,
-                    'fullName' => trim($user->first_name . ' ' . $user->last_name) ?: $user->display_name,
-                    'email' => $user->user_email,
-                    'phone' => get_user_meta($user->ID, 'billing_phone', true),
-                ],
+                'user' => sfs_build_customer_profile($user),
                 'nonce' => $nonce,
             ]);
         },
@@ -244,7 +296,7 @@ add_action('rest_api_init', function () {
         'methods' => 'POST',
         'permission_callback' => $require_customer_csrf,
         'callback' => function () {
-            wp_logout();
+            sfs_clear_auth_cookies();
             return rest_ensure_response(['success' => true]);
         },
     ]);
@@ -306,12 +358,7 @@ add_action('rest_api_init', function () {
             'callback' => function () {
                 $user = wp_get_current_user();
                 return rest_ensure_response([
-                    'user' => [
-                        'id' => $user->ID,
-                        'fullName' => trim($user->first_name . ' ' . $user->last_name) ?: $user->display_name,
-                        'email' => $user->user_email,
-                        'phone' => get_user_meta($user->ID, 'billing_phone', true),
-                    ],
+                    'user' => sfs_build_customer_profile($user),
                     'nonce' => wp_create_nonce('wp_rest'),
                 ]);
             },
@@ -323,20 +370,28 @@ add_action('rest_api_init', function () {
                 $user_id = get_current_user_id();
                 $full_name = sanitize_text_field((string) $req->get_param('fullName'));
                 $phone = sanitize_text_field((string) $req->get_param('phone'));
-                if ($full_name) {
-                    wp_update_user(['ID' => $user_id, 'first_name' => $full_name]);
+                if ($full_name !== '') {
+                    $name_parts = sfs_split_full_name($full_name);
+                    wp_update_user([
+                        'ID' => $user_id,
+                        'first_name' => $name_parts['first_name'],
+                        'last_name' => $name_parts['last_name'],
+                        'display_name' => $full_name,
+                    ]);
                 }
-                if ($phone) {
+                if ($phone !== '') {
                     update_user_meta($user_id, 'billing_phone', $phone);
                 }
                 $user = get_userdata($user_id);
                 return rest_ensure_response([
-                    'user' => [
-                        'id' => $user_id,
-                        'fullName' => $user ? $user->first_name : $full_name,
-                        'email' => $user ? $user->user_email : '',
-                        'phone' => get_user_meta($user_id, 'billing_phone', true),
-                    ],
+                    'user' => $user instanceof WP_User
+                        ? sfs_build_customer_profile($user)
+                        : [
+                            'id' => $user_id,
+                            'fullName' => $full_name,
+                            'email' => '',
+                            'phone' => (string) get_user_meta($user_id, 'billing_phone', true),
+                        ],
                 ]);
             },
         ],

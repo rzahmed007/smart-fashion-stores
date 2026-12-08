@@ -162,18 +162,19 @@ export default function OrderSuccessPage() {
     }));
   }, [order]);
 
+  const orderCreatedAt = order?.createdAt;
   const formattedOrderDate = useMemo(() => {
-    if (!order?.createdAt) return undefined;
+    if (!orderCreatedAt) return undefined;
     try {
       return new Intl.DateTimeFormat('en-IN', {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
-      }).format(new Date(order.createdAt));
+      }).format(new Date(orderCreatedAt));
     } catch {
       return undefined;
     }
-  }, [order?.createdAt]);
+  }, [orderCreatedAt]);
 
   const handleDownloadPdf = async () => {
     if (!order || pdfBusyRef.current || isDownloadingPdf) return;

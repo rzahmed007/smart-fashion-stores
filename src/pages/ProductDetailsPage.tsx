@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Check,
@@ -25,6 +25,7 @@ import { catalogService } from '@/services/catalogService';
 import { useCartStore } from '@/store/useCartStore';
 import { useWishlistStore } from '@/store/useWishlistStore';
 import { useUIStore } from '@/store/useUIStore';
+import { applySeoMeta } from '@/utils/seo';
 import type { ColorVariant, ProductSize } from '@/types';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
@@ -68,15 +69,32 @@ function AccordionItem({
 }
 
 export default function ProductDetailsPage() {
+  const { pathname } = useLocation();
   const { slug } = useParams();
   const navigate = useNavigate();
 
   const storeProducts = useCatalogStore((s) => s.products);
+  const catalogLoading = useCatalogStore((s) => s.isLoading);
+  const hasLoadedCatalog = useCatalogStore((s) => s.hasLoaded);
+  const catalogError = useCatalogStore((s) => s.error);
+  const fetchCatalog = useCatalogStore((s) => s.fetchCatalog);
 
   const product = useMemo(
     () => (slug ? storeProducts.find((p) => p.slug === slug) : undefined),
     [slug, storeProducts]
   );
+
+  useEffect(() => {
+    if (!product) return;
+    applySeoMeta({
+      title: `${product.name} | Smart Fashion Stores`,
+      description:
+        product.description ||
+        `${product.name} — Handcrafted luxury Indian ethnic wear at Smart Fashion Stores.`,
+      pathname,
+      type: 'product',
+    });
+  }, [product, pathname]);
 
   const addItem = useCartStore((s) => s.addItem);
   const setBuyNowItem = useCartStore((s) => s.setBuyNowItem);
@@ -130,6 +148,43 @@ export default function ProductDetailsPage() {
   }, [product, selectedColor]);
 
   if (!product) {
+    if ((catalogLoading || !hasLoadedCatalog) && !catalogError) {
+      return (
+        <section className="py-16 bg-ivory min-h-[70vh]">
+          <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 animate-pulse">
+              <div className="lg:col-span-7 aspect-[3/4] rounded-[4px] bg-[#ECE9DC]" />
+              <div className="lg:col-span-5 space-y-4 pt-4">
+                <div className="h-4 w-1/3 bg-[#ECE9DC] rounded" />
+                <div className="h-9 w-3/4 bg-[#ECE9DC] rounded" />
+                <div className="h-6 w-1/4 bg-[#ECE9DC] rounded" />
+                <div className="h-24 w-full bg-[#ECE9DC] rounded" />
+              </div>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    if (catalogError && storeProducts.length === 0) {
+      return (
+        <section className="py-20 bg-ivory">
+          <div className="mx-auto max-w-container px-4 text-center space-y-4">
+            <h1 className="font-serif text-3xl text-ink">Unable to load product</h1>
+            <p className="font-sans text-sm text-ink-secondary">{catalogError}</p>
+            <div className="flex justify-center gap-3 pt-2">
+              <Button type="button" variant="primary" onClick={() => void fetchCatalog(true)}>
+                Retry
+              </Button>
+              <Button asChild variant="outline">
+                <Link to="/shop">Browse Catalog</Link>
+              </Button>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
     return (
       <section className="py-20 bg-ivory">
         <div className="mx-auto max-w-container px-4 text-center">

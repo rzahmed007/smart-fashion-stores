@@ -35,6 +35,8 @@ import { formatPrice } from '@/utils/format';
 import { cn } from '@/utils/cn';
 
 const FREE_SHIPPING_THRESHOLD = 2999;
+// Keep PhonePe disabled in production until backend sfs_ppe_verify_order_access handles guest-order verification safely.
+const PHONEPE_CHECKOUT_ENABLED = false;
 
 const CHECKOUT_STEPS: CheckoutStepDef[] = [
   { id: 'contact', label: 'Contact' },
@@ -291,16 +293,18 @@ export default function CheckoutPage() {
       ? 'Express Priority'
       : 'Standard Dispatch';
 
+  const wcPaymentMethods = wcCart?.payment_methods;
+
   // Supported Payment Methods filtered by backend configuration
   const availablePaymentMethods = useMemo(() => {
     const wcMethods =
-      wcCart?.payment_methods && wcCart.payment_methods.length > 0
-        ? wcCart.payment_methods
+      wcPaymentMethods && wcPaymentMethods.length > 0
+        ? wcPaymentMethods
         : ['cod'];
     const resolved = paymentService.getAvailableMethods(
       wcMethods,
       razorpayConfig.enabled && Boolean(razorpayConfig.key_id),
-      phonepeConfig.enabled
+      PHONEPE_CHECKOUT_ENABLED && phonepeConfig.enabled
     );
     if (resolved.length > 0) return resolved;
     return [
@@ -311,7 +315,7 @@ export default function CheckoutPage() {
         enabled: true,
       },
     ];
-  }, [wcCart?.payment_methods, razorpayConfig, phonepeConfig]);
+  }, [wcPaymentMethods, razorpayConfig, phonepeConfig]);
 
   // Keep paymentMethod always aligned with currently available methods
   useEffect(() => {

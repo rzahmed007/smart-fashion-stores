@@ -44,7 +44,9 @@ export function AccountLayout({ children }: AccountLayoutProps) {
     {
       label: 'Saved Addresses',
       to: '/account?tab=addresses',
-      active: location.pathname === '/account' && currentTab === 'addresses',
+      active:
+        location.pathname === '/account/addresses' ||
+        (location.pathname === '/account' && currentTab === 'addresses'),
       icon: MapPin,
     },
     {

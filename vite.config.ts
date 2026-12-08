@@ -21,6 +21,15 @@ export default defineConfig({
           if (id.includes('gsap')) return 'vendor-gsap';
           if (id.includes('swiper')) return 'vendor-swiper';
           if (id.includes('lucide-react')) return 'vendor-icons';
+          if (
+            id.includes('@radix-ui') ||
+            id.includes('zustand') ||
+            id.includes('class-variance-authority') ||
+            id.includes('tailwind-merge') ||
+            id.includes('clsx')
+          ) {
+            return 'vendor-ui';
+          }
         },
       },
     },

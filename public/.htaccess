@@ -2,6 +2,11 @@
   RewriteEngine On
   RewriteBase /
 
+  # Prevent rewrite loops on index.html and keep AutoSSL + WordPress REST paths untouched
+  RewriteRule ^index\.html$ - [L]
+  RewriteRule ^\.well-known/ - [L]
+  RewriteRule ^wp-json(/|$) - [L]
+
   # Do not rewrite existing files or directories (images, JS, CSS, robots.txt, sitemap.xml)
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d
@@ -9,8 +14,8 @@
 
   # Do not serve index.html for missing static assets
   RewriteRule ^assets/ - [R=404,L]
-  RewriteRule \.(js|css|png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|ttf|map|json)$ - [R=404,L]
+  RewriteRule \.(js|css|png|jpg|jpeg|gif|webp|avif|svg|ico|woff|woff2|ttf|eot|map|json)$ - [R=404,L]
 
-  # Fallback all other routes to React SPA index.html
+  # Fallback all other routes to React SPA index.html (preserving query strings)
   RewriteRule ^ index.html [L]
 </IfModule>
