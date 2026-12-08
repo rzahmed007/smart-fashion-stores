@@ -7,9 +7,9 @@ import { Button } from '@/components/ui/Button';
 import { useCustomerStore, type CustomerAddress } from '@/store/useCustomerStore';
 import { formatPrice } from '@/utils/format';
 
-export default function AccountPage() {
+export default function AccountPage({ defaultTab = 'overview' }: { defaultTab?: string } = {}) {
   const [searchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') || 'overview';
+  const activeTab = searchParams.get('tab') || defaultTab;
 
   const {
     isAuthenticated,

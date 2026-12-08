@@ -130,7 +130,9 @@ export function ClothingRailHero({
   const anglesRef = useRef<number[]>([]);
   const velocitiesRef = useRef<number[]>([]);
   const activeIndexRef = useRef<number>(activeIndex);
-  activeIndexRef.current = activeIndex;
+  useEffect(() => {
+    activeIndexRef.current = activeIndex;
+  }, [activeIndex]);
 
   // Cursor proximity & velocity state updated outside React render cycle
   const cursorRef = useRef<{
@@ -274,7 +276,9 @@ export function ClothingRailHero({
   }, [railProducts, activeIndex, hoveredIndex, isTablet, openClearance, gapStep, dragNudgeX]);
 
   const rackPositionsRef = useRef<number[]>(rackPositions);
-  rackPositionsRef.current = rackPositions;
+  useEffect(() => {
+    rackPositionsRef.current = rackPositions;
+  }, [rackPositions]);
 
   // Impart realistic spring impulse to a garment + gentle neighbor cascade
   const impulseGarment = useCallback(

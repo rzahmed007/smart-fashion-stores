@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, ZoomIn } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -38,7 +38,10 @@ export function ProductImageGallery({
   const [wideImages, setWideImages] = useState<Record<string, boolean>>({});
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
-  const safeImages = images.length > 0 ? images : ['/images/hero-1.jpg'];
+  const safeImages = useMemo(
+    () => (images.length > 0 ? images : ['/images/hero-1.jpg']),
+    [images]
+  );
   const clampedIdx = Math.min(Math.max(0, activeIndex), safeImages.length - 1);
   const activeSrc = safeImages[clampedIdx];
   const isActiveWide = Boolean(wideImages[activeSrc]);
