@@ -28,5 +28,5 @@ Reviewed `sfs_ppe_verify_order_access` in `wordpress/mu-plugins/sfs-phonepe.php`
   - Added `KASHEESH` (₹2,650) to bag and navigated to `/checkout`.
   - Confirmed all three payment methods rendered: `Cash on Delivery`, `Razorpay (UPI / Cards / NetBanking)`, and `PhonePe (UPI / Cards / NetBanking)`.
   - Completed PhonePe UAT payment (`mercury-uat.phonepe.com`, Transaction ID: `OMO2612090043323736125052`).
-  - Redirected to `/order-success?gateway=phonepe&order_id=261&order_key=wc_order_RgFLCxab12qLS`.
+  - Redirected to `/order-success?gateway=phonepe&order_id=261&order_key=[REDACTED]`.
   - Verified Order `#261` status: `Confirmed` / `Paid`, and cart cleared (`Shopping bag (0 items)`).

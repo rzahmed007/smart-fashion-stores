@@ -73,7 +73,7 @@ export function isPhonePeCheckoutEnabled(
   if (env.VITE_ENABLE_PHONEPE_CHECKOUT === 'true') return true;
   if (env.VITE_ENABLE_PHONEPE_CHECKOUT === 'false') return false;
   // Keep PhonePe disabled in production by default until security and live configuration are approved.
-  return !Boolean(env.PROD);
+  return !env.PROD;
 }
 
 export async function loadRazorpayScript(): Promise<boolean> {
