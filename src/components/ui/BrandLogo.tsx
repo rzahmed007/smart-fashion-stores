@@ -10,9 +10,9 @@ interface BrandLogoProps {
 }
 
 const SIZE_CLASSES: Record<NonNullable<BrandLogoProps['size']>, string> = {
-  header: 'w-[148px] sm:w-[192px] lg:w-[156px] xl:w-[242px]',
-  drawer: 'w-[190px] sm:w-[210px]',
-  footer: 'w-[224px] sm:w-[250px] lg:w-[266px]',
+  header: 'h-12 sm:h-14 lg:h-14 xl:h-16 w-auto',
+  drawer: 'h-14 sm:h-16 w-auto',
+  footer: 'h-16 sm:h-20 lg:h-24 w-auto',
 };
 
 export function BrandLogo({
@@ -29,20 +29,20 @@ export function BrandLogo({
       aria-label="Smart Fashion Stores — Home"
     >
       <img
-        src={isLight ? '/images/logo/SP-light.svg' : '/images/logo/SP.svg'}
+        src="/images/logo/sf-logo.png"
         alt="Smart Fashion Stores"
         width={1600}
         height={450}
         decoding="async"
         style={
           isLight
-            ? undefined
+            ? { filter: 'invert(1) contrast(1.1) brightness(1.05)' }
             : { filter: 'brightness(1.045) contrast(1.05)' }
         }
         className={cn(
-          'aspect-[1600/450] h-auto object-contain transition-transform duration-300 group-hover:scale-[1.02] select-none',
+          'object-contain transition-transform duration-300 group-hover:scale-[1.02] select-none',
           size === 'header' ? 'object-center lg:object-left' : 'object-left',
-          !isLight && 'mix-blend-multiply',
+          isLight ? 'mix-blend-screen' : 'mix-blend-multiply',
           SIZE_CLASSES[size]
         )}
       />
