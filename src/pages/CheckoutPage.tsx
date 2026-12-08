@@ -153,7 +153,7 @@ export default function CheckoutPage() {
   const pendingCheckoutOrderRef = useRef<{
     order_id: number;
     order_key: string;
-    payment_method: string;
+    fingerprint: string;
   } | null>(null);
   const prefilledProfileRef = useRef(false);
 
@@ -557,11 +557,21 @@ export default function CheckoutPage() {
       woocommerceApi.restoreCartSession(savedSessionSnapshot);
     };
 
+    const checkoutFingerprint = JSON.stringify({
+      method: selectedMethodSnapshot,
+      buyNow: usedIsolatedBuyNow,
+      items: checkoutItems.map((it) => `${it.productId}:${it.quantity}:${it.selectedSize ?? ''}:${it.selectedColor ?? ''}`),
+      coupon: appliedCoupon ?? '',
+      billingAddr,
+      shippingAddr,
+      notes: notes.trim(),
+    });
+
     try {
       let wcCheckoutRes: { order_id: number; order_key: string };
       if (
         pendingCheckoutOrderRef.current &&
-        pendingCheckoutOrderRef.current.payment_method === selectedMethodSnapshot
+        pendingCheckoutOrderRef.current.fingerprint === checkoutFingerprint
       ) {
         wcCheckoutRes = pendingCheckoutOrderRef.current;
       } else {
@@ -588,7 +598,7 @@ export default function CheckoutPage() {
         pendingCheckoutOrderRef.current = {
           order_id: createdOrder.order_id,
           order_key: createdOrder.order_key,
-          payment_method: selectedMethodSnapshot,
+          fingerprint: checkoutFingerprint,
         };
       }
 
