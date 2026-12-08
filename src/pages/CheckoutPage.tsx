@@ -16,6 +16,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { woocommerceApi, type CartSessionSnapshot } from '@/services/woocommerceApi';
 import { parseMinorUnitPrice } from '@/services/woocommerceMapper';
 import {
+  isPhonePeCheckoutEnabled,
   loadRazorpayScript,
   paymentService,
   phonepeApi,
@@ -36,7 +37,7 @@ import { cn } from '@/utils/cn';
 
 const FREE_SHIPPING_THRESHOLD = 2999;
 // Keep PhonePe disabled in production until backend sfs_ppe_verify_order_access handles guest-order verification safely.
-const PHONEPE_CHECKOUT_ENABLED = false;
+const PHONEPE_CHECKOUT_ENABLED = isPhonePeCheckoutEnabled();
 
 const CHECKOUT_STEPS: CheckoutStepDef[] = [
   { id: 'contact', label: 'Contact' },

@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { authApi } from './authApi.ts';
-import { razorpayApi, phonepeApi } from './paymentService.ts';
+import { razorpayApi, phonepeApi, paymentService, isPhonePeCheckoutEnabled } from './paymentService.ts';
 
 describe('paymentService regression tests', () => {
   it('sends X-WP-Nonce and credentials: include for logged-in Razorpay and PhonePe requests', async () => {
@@ -179,5 +179,29 @@ describe('paymentService regression tests', () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+
+  it('enables PhonePe in staging/dev and disables it in production by default', () => {
+    assert.equal(isPhonePeCheckoutEnabled({ PROD: false }), true);
+    assert.equal(isPhonePeCheckoutEnabled({ PROD: false, VITE_ENABLE_PHONEPE_CHECKOUT: 'true' }), true);
+    assert.equal(isPhonePeCheckoutEnabled({ PROD: true }), false);
+    assert.equal(isPhonePeCheckoutEnabled({ PROD: true, VITE_ENABLE_PHONEPE_CHECKOUT: 'false' }), false);
+    assert.equal(isPhonePeCheckoutEnabled({ PROD: true, VITE_ENABLE_PHONEPE_CHECKOUT: 'true' }), true);
+  });
+
+  it('preserves backend gateway availability validation for PhonePe alongside COD and Razorpay', () => {
+    const wcMethods = ['cod', 'sfs_razorpay', 'sfs_phonepe'];
+
+    const stagingMethods = paymentService.getAvailableMethods(wcMethods, true, true);
+    assert.deepEqual(
+      stagingMethods.map((m) => m.id),
+      ['cod', 'sfs_razorpay', 'sfs_phonepe']
+    );
+
+    const prodMethods = paymentService.getAvailableMethods(wcMethods, true, false);
+    assert.deepEqual(
+      prodMethods.map((m) => m.id),
+      ['cod', 'sfs_razorpay']
+    );
   });
 });

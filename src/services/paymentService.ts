@@ -67,6 +67,15 @@ const gatewayAdapters: Record<'cod' | 'razorpay' | 'phonepe', PaymentGatewayAdap
   },
 };
 
+export function isPhonePeCheckoutEnabled(
+  env: { VITE_ENABLE_PHONEPE_CHECKOUT?: string; PROD?: boolean } = import.meta.env ?? {}
+): boolean {
+  if (env.VITE_ENABLE_PHONEPE_CHECKOUT === 'true') return true;
+  if (env.VITE_ENABLE_PHONEPE_CHECKOUT === 'false') return false;
+  // Keep PhonePe disabled in production by default until security and live configuration are approved.
+  return !Boolean(env.PROD);
+}
+
 export async function loadRazorpayScript(): Promise<boolean> {
   if (typeof window === 'undefined') return false;
   if ((window as unknown as { Razorpay?: unknown }).Razorpay) return true;
