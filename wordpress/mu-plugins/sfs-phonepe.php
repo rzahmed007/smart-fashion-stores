@@ -84,6 +84,10 @@ add_action('plugins_loaded', function () {
             $this->init_settings();
             $this->title = $this->get_option('title', 'PhonePe (UPI / Cards / NetBanking)');
             $this->enabled = $this->get_option('enabled', 'yes');
+            add_action(
+                'woocommerce_update_options_payment_gateways_' . $this->id,
+                array($this, 'process_admin_options')
+            );
         }
 
         public function init_form_fields(): void {
