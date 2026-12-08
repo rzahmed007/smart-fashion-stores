@@ -6,6 +6,10 @@ const WP_BASE_URL = (
 
 let memoryNonce: string | null = null;
 
+export function getAuthNonce(): string | null {
+  return memoryNonce;
+}
+
 export interface AuthUser {
   id: number;
   fullName: string;

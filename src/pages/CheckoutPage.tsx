@@ -148,6 +148,11 @@ export default function CheckoutPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const submittedRef = useRef(false);
+  const pendingCheckoutOrderRef = useRef<{
+    order_id: number;
+    order_key: string;
+    payment_method: string;
+  } | null>(null);
   const prefilledProfileRef = useRef(false);
 
   // Load saved addresses for authenticated user + live payment gateway configs
@@ -491,6 +496,7 @@ export default function CheckoutPage() {
     usedIsolatedToken: boolean,
     savedSnapshot: CartSessionSnapshot | null
   ) => {
+    pendingCheckoutOrderRef.current = null;
     setLastOrder(order);
     if (isBuyNowMode && buyNowItem) {
       clearBuyNowItem();
@@ -548,22 +554,39 @@ export default function CheckoutPage() {
     };
 
     try {
-      if (usedIsolatedBuyNow && buyNowItem) {
-        const numId = Number(buyNowItem.productId);
-        if (!Number.isFinite(numId) || numId <= 0) {
-          throw new Error('This item requires live catalog synchronization before checkout.');
+      let wcCheckoutRes: { order_id: number; order_key: string };
+      if (
+        pendingCheckoutOrderRef.current &&
+        pendingCheckoutOrderRef.current.payment_method === selectedMethodSnapshot
+      ) {
+        wcCheckoutRes = pendingCheckoutOrderRef.current;
+      } else {
+        if (usedIsolatedBuyNow && buyNowItem) {
+          const numId = Number(buyNowItem.productId);
+          if (!Number.isFinite(numId) || numId <= 0) {
+            throw new Error('This item requires live catalog synchronization before checkout.');
+          }
+          await woocommerceApi.beginIsolatedCartSession();
+          await woocommerceApi.addToCart(numId, buyNowItem.quantity);
         }
-        await woocommerceApi.beginIsolatedCartSession();
-        await woocommerceApi.addToCart(numId, buyNowItem.quantity);
-      }
 
-      await woocommerceApi.updateCustomer(billingAddr, shippingAddr);
-      const wcCheckoutRes = await woocommerceApi.submitCheckout({
-        billing_address: billingAddr,
-        shipping_address: shippingAddr,
-        customer_note: notes.trim() || undefined,
-        payment_method: selectedMethodSnapshot,
-      });
+        await woocommerceApi.updateCustomer(billingAddr, shippingAddr);
+        const createdOrder = await woocommerceApi.submitCheckout({
+          billing_address: billingAddr,
+          shipping_address: shippingAddr,
+          customer_note: notes.trim() || undefined,
+          payment_method: selectedMethodSnapshot,
+        });
+        if (!Number.isInteger(createdOrder.order_id) || createdOrder.order_id <= 0 || !createdOrder.order_key) {
+          throw new Error('Checkout did not return valid order authorization details.');
+        }
+        wcCheckoutRes = createdOrder;
+        pendingCheckoutOrderRef.current = {
+          order_id: createdOrder.order_id,
+          order_key: createdOrder.order_key,
+          payment_method: selectedMethodSnapshot,
+        };
+      }
 
       const baseOrder: OrderSummary = {
         orderId: String(wcCheckoutRes.order_id),

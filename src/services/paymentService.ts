@@ -1,3 +1,5 @@
+import { authApi, getAuthNonce } from './authApi';
+
 export type SupportedPaymentGatewayId =
   | 'cod'
   | 'razorpay'
@@ -87,17 +89,34 @@ export async function loadRazorpayScript(): Promise<boolean> {
 
 async function sfsPaymentRequest<T>(
   endpoint: string,
-  options: { method?: 'GET' | 'POST'; body?: unknown } = {}
+  options: { method?: 'GET' | 'POST'; body?: unknown; retryOnNonce?: boolean } = {}
 ): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+  };
+  if (options.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const nonce = getAuthNonce();
+  if (nonce) {
+    headers['X-WP-Nonce'] = nonce;
+  }
+
   const res = await fetch(`${SFS_BASE_URL}${endpoint}`, {
     method: options.method ?? 'GET',
-    headers: options.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    headers,
     credentials: 'include',
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     cache: 'no-store',
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (data?.code === 'rest_cookie_invalid_nonce' && options.retryOnNonce !== false) {
+      const refreshed = await authApi.bootstrapSession();
+      if (refreshed.authenticated && refreshed.nonce) {
+        return sfsPaymentRequest<T>(endpoint, { ...options, retryOnNonce: false });
+      }
+    }
     throw new Error(
       typeof data?.message === 'string' ? data.message : `Payment request failed (${res.status})`
     );
@@ -105,11 +124,21 @@ async function sfsPaymentRequest<T>(
   return data as T;
 }
 
+function assertValidOrderCredentials(orderId: number, orderKey: string): void {
+  if (!Number.isInteger(orderId) || orderId <= 0) {
+    throw new Error('Invalid order ID. Please retry checkout.');
+  }
+  if (typeof orderKey !== 'string' || orderKey.trim().length === 0) {
+    throw new Error('Missing order authorization key. Please retry checkout.');
+  }
+}
+
 export const razorpayApi = {
   getConfig(): Promise<RazorpayConfigResponse> {
     return sfsPaymentRequest<RazorpayConfigResponse>('/payments/razorpay/config');
   },
   createOrder(payload: { order_id: number; order_key: string }): Promise<RazorpayCreateOrderResponse> {
+    assertValidOrderCredentials(payload.order_id, payload.order_key);
     return sfsPaymentRequest<RazorpayCreateOrderResponse>('/payments/razorpay/create-order', {
       method: 'POST',
       body: payload,
@@ -122,12 +151,14 @@ export const razorpayApi = {
     razorpay_payment_id: string;
     razorpay_signature: string;
   }): Promise<RazorpayVerifyResponse> {
+    assertValidOrderCredentials(payload.order_id, payload.order_key);
     return sfsPaymentRequest<RazorpayVerifyResponse>('/payments/razorpay/verify', {
       method: 'POST',
       body: payload,
     });
   },
   getOrderStatus(payload: { order_id: number; order_key: string }): Promise<RazorpayStatusResponse> {
+    assertValidOrderCredentials(payload.order_id, payload.order_key);
     return sfsPaymentRequest<RazorpayStatusResponse>('/payments/razorpay/status', {
       method: 'POST',
       body: payload,
@@ -201,12 +232,14 @@ export const phonepeApi = {
     order_key: string;
     redirect_url: string;
   }): Promise<PhonePeInitiateResponse> {
+    assertValidOrderCredentials(payload.order_id, payload.order_key);
     return sfsPaymentRequest<PhonePeInitiateResponse>('/payments/phonepe/initiate', {
       method: 'POST',
       body: payload,
     });
   },
   getStatus(payload: { order_id: number; order_key: string }): Promise<PhonePeStatusResponse> {
+    assertValidOrderCredentials(payload.order_id, payload.order_key);
     return sfsPaymentRequest<PhonePeStatusResponse>('/payments/phonepe/status', {
       method: 'POST',
       body: payload,
