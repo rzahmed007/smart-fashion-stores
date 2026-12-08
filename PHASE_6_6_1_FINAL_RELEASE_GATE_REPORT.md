@@ -51,3 +51,13 @@
 | `npm audit --omit=dev` | **PASS** | `found 0 vulnerabilities`. |
 | `git diff --check` | **PASS** | Clean. |
 | `git status` | **PASS** | All intended changes present in working tree; no commit/push/deploy performed. |
+
+---
+
+## 5. Dynamic Payment Gateway Management
+- **WooCommerce Admin Control:** `paymentService.getAvailableMethods()` in `src/services/paymentService.ts` filters gateways against WooCommerce Store API `payment_methods` and backend `/config` endpoints, supporting Razorpay only, PhonePe only, both gateways, and COD only without duplicating official/headless gateway IDs.
+- **Backend Disabled-Gateway Enforcement:**
+  - `wordpress/mu-plugins/sfs-razorpay.php`: Added `sfs_rzp_is_gateway_enabled()` to `/payments/razorpay/config` and `/payments/razorpay/create-order` (returns HTTP 400 `gateway_disabled` when disabled), while keeping `/verify`, `/status`, and `/webhook` active for existing orders.
+  - `wordpress/mu-plugins/sfs-phonepe.php`: Added `sfs_ppe_is_gateway_enabled()` to `/payments/phonepe/config` and `/payments/phonepe/initiate` (returns HTTP 400 `gateway_disabled` when disabled), while keeping `/status` and `/webhook` active for existing orders.
+- **Production Safety Flag:** `isPhonePeCheckoutEnabled()` keeps PhonePe disabled in production by default (`VITE_ENABLE_PHONEPE_CHECKOUT=false` in `.env.production`) until live PhonePe integration is approved.
+- **Regression Tests:** Added unit tests in `src/services/paymentService.test.ts` covering all gateway combinations (Razorpay only, PhonePe only, both, COD only, and duplicate official/headless IDs).

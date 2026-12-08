@@ -216,13 +216,24 @@ function sfs_ppe_format_order_details(WC_Order $order): array {
     ];
 }
 
+function sfs_ppe_is_gateway_enabled(): bool {
+    if (!function_exists('WC') || !WC()->payment_gateways()) {
+        return true;
+    }
+    $gateways = WC()->payment_gateways()->payment_gateways();
+    if (!isset($gateways['sfs_phonepe'])) {
+        return false;
+    }
+    return ($gateways['sfs_phonepe']->enabled ?? 'no') === 'yes';
+}
+
 add_action('rest_api_init', function () {
     register_rest_route('sfs/v1', '/payments/phonepe/config', [
         'methods' => 'GET',
         'permission_callback' => '__return_true',
         'callback' => function () {
             $creds = sfs_ppe_get_credentials();
-            $enabled = !empty($creds['client_id']) && !empty($creds['client_secret']);
+            $enabled = sfs_ppe_is_gateway_enabled() && !empty($creds['client_id']) && !empty($creds['client_secret']);
             return rest_ensure_response([
                 'enabled' => $enabled,
                 'environment' => $creds['is_prod'] ? 'production' : 'uat',
@@ -234,6 +245,9 @@ add_action('rest_api_init', function () {
         'methods' => 'POST',
         'permission_callback' => '__return_true',
         'callback' => function (WP_REST_Request $req) {
+            if (!sfs_ppe_is_gateway_enabled()) {
+                return new WP_Error('gateway_disabled', 'PhonePe payment gateway is currently disabled.', ['status' => 400]);
+            }
             $creds = sfs_ppe_get_credentials();
             if (empty($creds['client_id']) || empty($creds['client_secret'])) {
                 return new WP_Error('gateway_unconfigured', 'PhonePe is not configured.', ['status' => 503]);

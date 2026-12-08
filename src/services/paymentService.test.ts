@@ -204,4 +204,38 @@ describe('paymentService regression tests', () => {
       ['cod', 'sfs_razorpay']
     );
   });
+
+  it('supports all WooCommerce gateway combinations without duplicate official/headless gateways', () => {
+    // Razorpay only (+ COD)
+    assert.deepEqual(
+      paymentService.getAvailableMethods(['cod', 'sfs_razorpay'], true, false).map((m) => m.id),
+      ['cod', 'sfs_razorpay']
+    );
+
+    // PhonePe only (+ COD)
+    assert.deepEqual(
+      paymentService.getAvailableMethods(['cod', 'sfs_phonepe'], false, true).map((m) => m.id),
+      ['cod', 'sfs_phonepe']
+    );
+
+    // Both gateways (+ COD)
+    assert.deepEqual(
+      paymentService.getAvailableMethods(['cod', 'sfs_razorpay', 'sfs_phonepe'], true, true).map((m) => m.id),
+      ['cod', 'sfs_razorpay', 'sfs_phonepe']
+    );
+
+    // COD only
+    assert.deepEqual(
+      paymentService.getAvailableMethods(['cod'], false, false).map((m) => m.id),
+      ['cod']
+    );
+
+    // Duplicate official + headless IDs in WooCommerce payment_methods must not duplicate UI options
+    assert.deepEqual(
+      paymentService
+        .getAvailableMethods(['cod', 'razorpay', 'sfs_razorpay', 'phonepe', 'sfs_phonepe'], true, true)
+        .map((m) => m.id),
+      ['cod', 'sfs_razorpay', 'sfs_phonepe']
+    );
+  });
 });

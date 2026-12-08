@@ -125,13 +125,24 @@ function sfs_rzp_api_request(string $method, string $path, array $creds, ?array 
     return $decoded;
 }
 
+function sfs_rzp_is_gateway_enabled(): bool {
+    if (!function_exists('WC') || !WC()->payment_gateways()) {
+        return true;
+    }
+    $gateways = WC()->payment_gateways()->payment_gateways();
+    if (!isset($gateways['sfs_razorpay'])) {
+        return false;
+    }
+    return ($gateways['sfs_razorpay']->enabled ?? 'no') === 'yes';
+}
+
 add_action('rest_api_init', function () {
     register_rest_route('sfs/v1', '/payments/razorpay/config', [
         'methods' => 'GET',
         'permission_callback' => '__return_true',
         'callback' => function () {
             $creds = sfs_rzp_get_credentials();
-            $enabled = !empty($creds['key_id']) && !empty($creds['key_secret']);
+            $enabled = sfs_rzp_is_gateway_enabled() && !empty($creds['key_id']) && !empty($creds['key_secret']);
             return rest_ensure_response([
                 'enabled' => $enabled,
                 'key_id' => $enabled ? $creds['key_id'] : null,
@@ -143,6 +154,9 @@ add_action('rest_api_init', function () {
         'methods' => 'POST',
         'permission_callback' => '__return_true',
         'callback' => function (WP_REST_Request $req) {
+            if (!sfs_rzp_is_gateway_enabled()) {
+                return new WP_Error('gateway_disabled', 'Razorpay payment gateway is currently disabled.', ['status' => 400]);
+            }
             $creds = sfs_rzp_get_credentials();
             if (empty($creds['key_id']) || empty($creds['key_secret'])) {
                 return new WP_Error('gateway_unconfigured', 'Razorpay is not configured.', ['status' => 503]);
