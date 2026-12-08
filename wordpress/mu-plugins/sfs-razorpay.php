@@ -47,12 +47,32 @@ add_action('plugins_loaded', function () {
             $this->method_description = 'Headless Razorpay payment gateway for Smart Fashion Stores React frontend.';
             $this->has_fields = false;
             $this->supports = ['products'];
+            $this->init_form_fields();
             $this->init_settings();
-            $this->title = 'Razorpay (UPI / Cards / NetBanking)';
-            $this->enabled = 'yes';
+            $this->title = $this->get_option('title', 'Razorpay (UPI / Cards / NetBanking)');
+            $this->enabled = $this->get_option('enabled', 'yes');
+        }
+
+        public function init_form_fields(): void {
+            $this->form_fields = [
+                'enabled' => [
+                    'title' => 'Enable/Disable',
+                    'type' => 'checkbox',
+                    'label' => 'Enable Razorpay (Headless React)',
+                    'default' => 'yes',
+                ],
+                'title' => [
+                    'title' => 'Title',
+                    'type' => 'text',
+                    'default' => 'Razorpay (UPI / Cards / NetBanking)',
+                ],
+            ];
         }
 
         public function is_available(): bool {
+            if ($this->enabled !== 'yes') {
+                return false;
+            }
             $creds = sfs_rzp_get_credentials();
             return !empty($creds['key_id']) && !empty($creds['key_secret']);
         }

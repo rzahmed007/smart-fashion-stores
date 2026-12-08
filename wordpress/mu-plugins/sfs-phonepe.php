@@ -80,12 +80,32 @@ add_action('plugins_loaded', function () {
             $this->method_description = 'Headless PhonePe Standard Checkout V2 gateway for Smart Fashion Stores React frontend.';
             $this->has_fields = false;
             $this->supports = ['products'];
+            $this->init_form_fields();
             $this->init_settings();
-            $this->title = 'PhonePe (UPI / Cards / NetBanking)';
-            $this->enabled = 'yes';
+            $this->title = $this->get_option('title', 'PhonePe (UPI / Cards / NetBanking)');
+            $this->enabled = $this->get_option('enabled', 'yes');
+        }
+
+        public function init_form_fields(): void {
+            $this->form_fields = [
+                'enabled' => [
+                    'title' => 'Enable/Disable',
+                    'type' => 'checkbox',
+                    'label' => 'Enable PhonePe (Headless React)',
+                    'default' => 'yes',
+                ],
+                'title' => [
+                    'title' => 'Title',
+                    'type' => 'text',
+                    'default' => 'PhonePe (UPI / Cards / NetBanking)',
+                ],
+            ];
         }
 
         public function is_available(): bool {
+            if ($this->enabled !== 'yes') {
+                return false;
+            }
             $creds = sfs_ppe_get_credentials();
             return !empty($creds['client_id']) && !empty($creds['client_secret']);
         }

@@ -275,7 +275,7 @@ export const paymentService = {
 
     if (
       razorpayBackendEnabled &&
-      (wcPaymentMethods.includes('sfs_razorpay') || wcPaymentMethods.includes('razorpay')) &&
+      wcPaymentMethods.includes('sfs_razorpay') &&
       gatewayAdapters.razorpay.isConfigured()
     ) {
       methods.push({
@@ -288,7 +288,7 @@ export const paymentService = {
 
     if (
       phonepeBackendEnabled &&
-      (wcPaymentMethods.includes('sfs_phonepe') || wcPaymentMethods.includes('phonepe')) &&
+      wcPaymentMethods.includes('sfs_phonepe') &&
       gatewayAdapters.phonepe.isConfigured()
     ) {
       methods.push({
