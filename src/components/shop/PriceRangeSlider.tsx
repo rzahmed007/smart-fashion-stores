@@ -26,8 +26,10 @@ export function PriceRangeSlider({
   const [draftMax, setDraftMax] = useState(valueMax);
 
   useEffect(() => {
-    setDraftMin(valueMin);
-    setDraftMax(valueMax);
+    queueMicrotask(() => {
+      setDraftMin(valueMin);
+      setDraftMax(valueMax);
+    });
   }, [valueMin, valueMax]);
 
   const span = Math.max(1, max - min);

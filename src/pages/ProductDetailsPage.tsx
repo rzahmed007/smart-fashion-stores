@@ -122,15 +122,17 @@ export default function ProductDetailsPage() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (product) {
-      setSelectedColor(product.colors[0] ?? null);
-      const firstInStock = product.sizes.find((s) => s.inStock)?.size ?? null;
-      setSelectedSize(firstInStock);
-      setActiveImageIdx(0);
-      setQuantity(1);
-      setVariantError(null);
-      setAddedFeedback(false);
-      setPincodeStatus(null);
-      addRecentlyViewed(product.id);
+      queueMicrotask(() => {
+        setSelectedColor(product.colors[0] ?? null);
+        const firstInStock = product.sizes.find((s) => s.inStock)?.size ?? null;
+        setSelectedSize(firstInStock);
+        setActiveImageIdx(0);
+        setQuantity(1);
+        setVariantError(null);
+        setAddedFeedback(false);
+        setPincodeStatus(null);
+        addRecentlyViewed(product.id);
+      });
     }
   }, [product, addRecentlyViewed]);
 

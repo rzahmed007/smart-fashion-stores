@@ -84,7 +84,7 @@ export function FashionMuse({ compact = false, caption }: FashionMuseProps) {
   // Irregular natural human blinking timer
   useEffect(() => {
     if (reducedMotion || isCovering) {
-      setIsBlinking(false);
+      queueMicrotask(() => setIsBlinking(false));
       return;
     }
 

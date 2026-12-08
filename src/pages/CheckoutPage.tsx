@@ -245,11 +245,13 @@ export default function CheckoutPage() {
     const sourceEmail = profile?.email || wcBill?.email || '';
     const sourcePhone = (profile?.phone || wcBill?.phone || '').replace(/\D/g, '').slice(-10);
 
-    if (sourceName && !fullName) setFullName(sourceName);
-    if (sourceEmail && !email) setEmail(sourceEmail);
-    if (sourcePhone && !phone) setPhone(sourcePhone);
     if (sourceName || sourceEmail || sourcePhone) {
       prefilledProfileRef.current = true;
+      queueMicrotask(() => {
+        if (sourceName && !fullName) setFullName(sourceName);
+        if (sourceEmail && !email) setEmail(sourceEmail);
+        if (sourcePhone && !phone) setPhone(sourcePhone);
+      });
     }
   }, [profile, wcCart, fullName, email, phone]);
 
@@ -321,7 +323,7 @@ export default function CheckoutPage() {
   // Keep paymentMethod always aligned with currently available methods
   useEffect(() => {
     if (!availablePaymentMethods.some((m) => m.id === paymentMethod)) {
-      setPaymentMethod(availablePaymentMethods[0].id);
+      queueMicrotask(() => setPaymentMethod(availablePaymentMethods[0].id));
     }
   }, [availablePaymentMethods, paymentMethod]);
 

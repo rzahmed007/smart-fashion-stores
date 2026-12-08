@@ -36,7 +36,7 @@ export function ProductImageLightbox({
   const currentImage = safeImages[clampedIdx];
 
   useEffect(() => {
-    setIsZoomed(false);
+    queueMicrotask(() => setIsZoomed(false));
   }, [clampedIdx, open]);
 
   useEffect(() => {

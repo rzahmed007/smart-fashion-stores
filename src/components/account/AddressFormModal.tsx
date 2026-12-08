@@ -29,7 +29,8 @@ export function AddressFormModal({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (open) {
+    if (!open) return;
+    queueMicrotask(() => {
       if (initialAddress) {
         setLabel(initialAddress.label);
         setRecipientName(initialAddress.recipientName);
@@ -52,7 +53,7 @@ export function AddressFormModal({
         setIsDefault(false);
       }
       setError(null);
-    }
+    });
   }, [open, initialAddress]);
 
   const handleSubmit = (e: FormEvent) => {

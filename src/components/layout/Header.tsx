@@ -89,7 +89,7 @@ export function Header() {
 
   // Close desktop dropdown cleanly on route change and clean up timers on unmount
   useEffect(() => {
-    closeImmediately();
+    queueMicrotask(() => closeImmediately());
   }, [pathname, closeImmediately]);
 
   useEffect(() => {

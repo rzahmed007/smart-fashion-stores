@@ -43,10 +43,11 @@ export default function AccountPage({ defaultTab = 'overview' }: { defaultTab?: 
   const [addressMessage, setAddressMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (profile) {
+    if (!profile) return;
+    queueMicrotask(() => {
       setFullName(profile.fullName);
       setPhone(profile.phone);
-    }
+    });
   }, [profile]);
 
   useEffect(() => {
@@ -57,7 +58,9 @@ export default function AccountPage({ defaultTab = 'overview' }: { defaultTab?: 
   }, [isAuthenticated, fetchOrders, fetchAddresses]);
 
   useEffect(() => {
-    setAddressForm(addressType === 'billing' ? billingAddress : shippingAddress);
+    queueMicrotask(() => {
+      setAddressForm(addressType === 'billing' ? billingAddress : shippingAddress);
+    });
   }, [addressType, billingAddress, shippingAddress]);
 
   if (isBootstrapping) {

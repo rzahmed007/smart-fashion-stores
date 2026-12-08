@@ -505,12 +505,13 @@ export function QuickShopModal() {
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
 
   useEffect(() => {
-    if (quickShopProduct) {
+    if (!quickShopProduct) return;
+    queueMicrotask(() => {
       setRenderedProduct(quickShopProduct);
       setRenderedInitialColor(quickShopInitialColor);
       setLightboxOpen(false);
       setSizeGuideOpen(false);
-    }
+    });
   }, [quickShopProduct, quickShopInitialColor]);
 
   const activeProduct = quickShopProduct ?? renderedProduct;

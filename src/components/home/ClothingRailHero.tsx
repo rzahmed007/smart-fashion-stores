@@ -204,9 +204,11 @@ export function ClothingRailHero({
   }, [railProducts.length]);
 
   useEffect(() => {
-    setActiveIndex((prev) => {
-      if (railProducts.length === 0) return 0;
-      return prev >= railProducts.length ? initialIndex : prev;
+    queueMicrotask(() => {
+      setActiveIndex((prev) => {
+        if (railProducts.length === 0) return 0;
+        return prev >= railProducts.length ? initialIndex : prev;
+      });
     });
   }, [railProducts.length, initialIndex]);
 
