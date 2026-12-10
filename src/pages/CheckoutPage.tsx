@@ -40,10 +40,8 @@ const FREE_SHIPPING_THRESHOLD = 2999;
 const PHONEPE_CHECKOUT_ENABLED = isPhonePeCheckoutEnabled();
 
 const CHECKOUT_STEPS: CheckoutStepDef[] = [
-  { id: 'contact', label: 'Contact' },
-  { id: 'delivery', label: 'Delivery' },
-  { id: 'payment', label: 'Payment' },
-  { id: 'review', label: 'Review' },
+  { id: 'details', label: 'Details & Shipping' },
+  { id: 'payment', label: 'Payment & Review' },
 ];
 
 const COUNTRY_CODE_OPTIONS = ['+91', '+1', '+44', '+971', '+65', '+61'];
@@ -103,7 +101,7 @@ export default function CheckoutPage() {
 
   const checkoutItems = isBuyNowMode && buyNowItem ? [buyNowItem] : cartItems;
 
-  // Step state (0: Contact, 1: Delivery, 2: Payment, 3: Review)
+  // Step state (0: Details & Shipping, 1: Payment & Review)
   const [currentStep, setCurrentStep] = useState(0);
   const [maxCompletedStep, setMaxCompletedStep] = useState(0);
   const [stepValidationAttempted, setStepValidationAttempted] = useState<Record<number, boolean>>(
@@ -372,9 +370,11 @@ export default function CheckoutPage() {
   };
 
   const isStepValid = (stepIdx: number): boolean => {
-    if (stepIdx === 0) return isNameValid && isEmailValid && isPhoneValid;
-    if (stepIdx === 1) {
+    if (stepIdx === 0) {
       return (
+        isNameValid &&
+        isEmailValid &&
+        isPhoneValid &&
         isLine1Valid &&
         isCityValid &&
         isStateValid &&
@@ -386,7 +386,7 @@ export default function CheckoutPage() {
         isBillPinValid
       );
     }
-    if (stepIdx === 2) return availablePaymentMethods.some((m) => m.id === paymentMethod);
+    if (stepIdx === 1) return availablePaymentMethods.some((m) => m.id === paymentMethod);
     return true;
   };
 
@@ -425,7 +425,7 @@ export default function CheckoutPage() {
     setStepValidationAttempted((prev) => ({ ...prev, [currentStep]: true }));
     if (!isStepValid(currentStep)) return;
 
-    if (currentStep === 1 && wcActive) {
+    if (currentStep === 0 && wcActive) {
       const { billingAddr, shippingAddr } = buildWooAddresses();
       void updateCustomer(billingAddr, shippingAddr);
     }
@@ -519,13 +519,13 @@ export default function CheckoutPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (currentStep < 3) {
+    if (currentStep < 1) {
       await handleContinueFromStep(currentStep + 1);
       return;
     }
 
     if (submittedRef.current || isSubmitting || checkoutItems.length === 0) return;
-    setStepValidationAttempted({ 0: true, 1: true, 2: true, 3: true });
+    setStepValidationAttempted({ 0: true, 1: true });
 
     if (!isStepValid(0)) {
       setCurrentStep(0);
@@ -533,10 +533,6 @@ export default function CheckoutPage() {
     }
     if (!isStepValid(1)) {
       setCurrentStep(1);
-      return;
-    }
-    if (!isStepValid(2)) {
-      setCurrentStep(2);
       return;
     }
 
@@ -872,7 +868,7 @@ export default function CheckoutPage() {
               taxAmount={wcTaxAmount}
               total={total}
               isSubmitting={isSubmitting}
-              hideSubmitButton={currentStep < 3}
+              hideSubmitButton={currentStep < 1}
               isBuyNowMode={isBuyNowMode}
               onUpdateQuantity={(id, qty) => void updateQuantity(id, qty)}
               onCouponInputChange={setCouponInput}
@@ -884,16 +880,17 @@ export default function CheckoutPage() {
           {/* Left Column: Multi-Step Checkout Forms */}
           <div className="lg:col-span-7 xl:col-span-8">
             <AnimatePresence mode="wait" initial={false}>
-              {/* STEP 0: 01. CONTACT INFORMATION */}
+              {/* STEP 0: 01. CUSTOMER DETAILS & 02. SHIPPING ADDRESS & DELIVERY */}
               {currentStep === 0 && (
                 <motion.div
-                  key="step-contact"
+                  key="step-details-shipping"
                   initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
                   transition={{ duration: reducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-                  className="bg-white border border-border rounded-[4px] p-5 sm:p-7 space-y-5"
+                  className="space-y-6"
                 >
+                  <div className="bg-white border border-border rounded-[4px] p-5 sm:p-7 space-y-5">
                   <div className="border-b border-border pb-4">
                     <h2 className="font-serif text-2xl sm:text-[28px] font-medium text-ink">
                       01. Contact Information
@@ -960,31 +957,8 @@ export default function CheckoutPage() {
                     />
                   </div>
 
-                  <div className="pt-2 flex justify-end">
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="lg"
-                      onClick={() => void handleContinueFromStep(1)}
-                      className="w-full sm:w-auto h-12"
-                    >
-                      <span>Continue to Shipping</span>
-                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                    </Button>
                   </div>
-                </motion.div>
-              )}
 
-              {/* STEP 1: 02. SHIPPING ADDRESS & 03. DELIVERY OPTIONS */}
-              {currentStep === 1 && (
-                <motion.div
-                  key="step-delivery"
-                  initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
-                  transition={{ duration: reducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-                  className="space-y-6"
-                >
                   {/* 02. Shipping Address */}
                   <div className="bg-white border border-border rounded-[4px] p-5 sm:p-7 space-y-5">
                     <div className="border-b border-border pb-4">
@@ -1232,24 +1206,15 @@ export default function CheckoutPage() {
                       </div>
                     )}
 
-                    <div className="pt-3 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="lg"
-                        onClick={() => setCurrentStep(0)}
-                        className="w-full sm:w-auto"
-                      >
-                        Back to Contact
-                      </Button>
+                    <div className="pt-3 flex justify-end">
                       <Button
                         type="button"
                         variant="primary"
                         size="lg"
-                        onClick={() => void handleContinueFromStep(2)}
+                        onClick={() => void handleContinueFromStep(1)}
                         className="w-full sm:w-auto h-12"
                       >
-                        <span>Continue to Payment</span>
+                        <span>Continue to Payment &amp; Review</span>
                         <ArrowRight className="w-4 h-4" aria-hidden="true" />
                       </Button>
                     </div>
@@ -1257,16 +1222,17 @@ export default function CheckoutPage() {
                 </motion.div>
               )}
 
-              {/* STEP 2: 04. PAYMENT METHOD & SPECIAL INSTRUCTIONS */}
-              {currentStep === 2 && (
+              {/* STEP 1: 03. PAYMENT METHOD & ORDER REVIEW */}
+              {currentStep === 1 && (
                 <motion.div
-                  key="step-payment"
+                  key="step-payment-review"
                   initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
                   transition={{ duration: reducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-                  className="bg-white border border-border rounded-[4px] p-5 sm:p-7 space-y-5"
+                  className="space-y-6"
                 >
+                  <div className="bg-white border border-border rounded-[4px] p-5 sm:p-7 space-y-5">
                   <div className="border-b border-border pb-4">
                     <h2 className="font-serif text-2xl sm:text-[28px] font-medium text-ink">
                       04. Payment Method
@@ -1326,39 +1292,8 @@ export default function CheckoutPage() {
                     />
                   </div>
 
-                  <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="lg"
-                      onClick={() => setCurrentStep(1)}
-                      className="w-full sm:w-auto"
-                    >
-                      Back to Delivery
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="lg"
-                      onClick={() => void handleContinueFromStep(3)}
-                      className="w-full sm:w-auto h-12"
-                    >
-                      <span>Review Order</span>
-                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                    </Button>
                   </div>
-                </motion.div>
-              )}
 
-              {/* STEP 3: FINAL REVIEW & PLACE ORDER */}
-              {currentStep === 3 && (
-                <motion.div
-                  key="step-review"
-                  initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
-                  transition={{ duration: reducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-                >
                   <CheckoutReviewStep
                     contact={{
                       fullName: fullName.trim(),
@@ -1390,8 +1325,8 @@ export default function CheckoutPage() {
                     total={total}
                     isSubmitting={isSubmitting}
                     submissionError={submissionError}
-                    onEditStep={(stepIdx) => setCurrentStep(stepIdx)}
-                    onBack={() => setCurrentStep(2)}
+                    onEditStep={(stepIdx) => setCurrentStep(stepIdx >= 2 ? 1 : 0)}
+                    onBack={() => setCurrentStep(0)}
                   />
                 </motion.div>
               )}
@@ -1421,7 +1356,7 @@ export default function CheckoutPage() {
               taxAmount={wcTaxAmount}
               total={total}
               isSubmitting={isSubmitting}
-              hideSubmitButton={currentStep < 3}
+              hideSubmitButton={currentStep < 1}
               isBuyNowMode={isBuyNowMode}
               onUpdateQuantity={(id, qty) => void updateQuantity(id, qty)}
               onCouponInputChange={setCouponInput}

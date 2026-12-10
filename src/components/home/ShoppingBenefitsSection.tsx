@@ -41,7 +41,7 @@ export function ShoppingBenefitsSection() {
             <p className="typo-label text-[11px] tracking-[0.2em] text-[#B49A62]">
               The Smart Fashion Standard
             </p>
-            <h2 className="mt-2 typo-heading text-[28px] sm:text-[34px] text-[#293324]">
+            <h2 className="mt-2 typo-heading uppercase text-[28px] sm:text-[34px] text-[#293324]">
               Tailored Trust &amp; Artisan Care
             </h2>
           </div>

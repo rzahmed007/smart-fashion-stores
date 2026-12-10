@@ -80,7 +80,7 @@ export function ReadyToWearSection() {
             {/* 2. Effortless Ready to Wear Heading (masked line reveal, single unbroken heading text) */}
             <h2
               id="ready-to-wear-heading"
-              className="typo-heading text-[32px] sm:text-[40px] lg:text-[44px] text-ink"
+              className="typo-heading uppercase text-[32px] sm:text-[40px] lg:text-[44px] text-ink"
             >
               <span className="block overflow-hidden py-1 -my-1">
                 <motion.span

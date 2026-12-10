@@ -209,7 +209,7 @@ export function Header() {
           {/* Desktop Navigation */}
           <nav
             aria-label="Primary navigation"
-            className="hidden lg:flex items-center gap-2.5 xl:gap-5 2xl:gap-6"
+            className="hidden lg:flex items-center gap-2.5 xl:gap-5 2xl:gap-6 uppercase"
           >
             {PRIMARY_NAV_ITEMS.map((item, idx) => {
               const isMegaOpen = activeMega?.label === item.label;

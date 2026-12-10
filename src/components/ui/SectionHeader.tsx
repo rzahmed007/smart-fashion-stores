@@ -15,6 +15,7 @@ interface SectionHeaderProps {
   actionTo?: string;
   align?: 'left' | 'center';
   variant?: 'default' | 'editorial';
+  inverted?: boolean;
   className?: string;
 }
 
@@ -26,6 +27,7 @@ export function SectionHeader({
   actionTo,
   align = 'left',
   variant = 'default',
+  inverted = false,
   className,
 }: SectionHeaderProps) {
   const headerRef = useRef<HTMLDivElement>(null);
@@ -89,7 +91,7 @@ export function SectionHeader({
 
         <h2
           aria-label={title}
-          className="font-display font-semibold text-[30px] sm:text-[36px] lg:text-[42px] xl:text-[44px] leading-[1.1] tracking-[-0.012em] text-[#203D19]"
+          className="font-display font-semibold uppercase text-[30px] sm:text-[36px] lg:text-[42px] xl:text-[44px] leading-[1.1] tracking-[-0.012em] text-[#203D19] lg:whitespace-nowrap"
         >
           <span className="sr-only">{title}</span>
           <span
@@ -174,17 +176,32 @@ export function SectionHeader({
         className
       )}
     >
-      <div className={cn(isCentered ? 'max-w-2xl' : 'max-w-xl')}>
+      <div className={cn(isCentered ? 'max-w-4xl' : 'max-w-2xl')}>
         {eyebrow && (
-          <p className="typo-label text-[11px] sm:text-xs text-brand-secondary mb-2">
+          <p
+            className={cn(
+              'typo-label text-[11px] sm:text-xs mb-2',
+              inverted ? 'text-[#E2D6B8]' : 'text-brand-secondary'
+            )}
+          >
             {eyebrow}
           </p>
         )}
-        <h2 className="typo-heading text-[30px] sm:text-[36px] lg:text-[44px] text-ink">
+        <h2
+          className={cn(
+            'typo-heading uppercase text-[30px] sm:text-[36px] lg:text-[44px] lg:whitespace-nowrap',
+            inverted ? 'text-ivory' : 'text-ink'
+          )}
+        >
           {title}
         </h2>
         {subtitle && (
-          <p className="mt-2.5 typo-body text-sm sm:text-[15px] text-ink-secondary">
+          <p
+            className={cn(
+              'mt-2.5 typo-body text-sm sm:text-[15px]',
+              inverted ? 'text-ivory/80' : 'text-ink-secondary'
+            )}
+          >
             {subtitle}
           </p>
         )}
