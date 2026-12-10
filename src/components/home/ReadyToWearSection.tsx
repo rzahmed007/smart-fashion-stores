@@ -4,7 +4,6 @@ import { motion } from 'framer-motion';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { COLLECTIONS } from '@/data/catalog';
 import { BUSINESS_INFO } from '@/data/brandContent';
-import { Button } from '@/components/ui/Button';
 import { WhatsAppBrandIcon } from '@/components/ui/WhatsAppBrandIcon';
 import { InteractiveCard } from '@/components/ui/InteractiveCard';
 import {
