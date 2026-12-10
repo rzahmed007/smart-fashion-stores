@@ -1,7 +1,7 @@
 import { WCApiError } from '../types/woocommerce.ts';
 
 const WP_BASE_URL = (
-  import.meta.env?.VITE_WC_STORE_URL || 'https://s.smartfashionstores.in/wp-json/wc/store/v1'
+  import.meta.env?.VITE_WC_STORE_URL || 'https://smartfashionstores.in/backend/wp-json/wc/store/v1'
 ).replace(/\/wc\/store\/v1\/?$/, '/sfs/v1');
 
 let memoryNonce: string | null = null;
