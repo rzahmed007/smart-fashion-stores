@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
@@ -8,6 +9,8 @@ import { CartDrawer } from '@/components/cart/CartDrawer';
 import { QuickShopModal } from '@/components/product/QuickShopModal';
 
 export function MainLayout() {
+  const footerBottomRef = useRef<HTMLDivElement>(null);
+
   return (
     <div className="min-h-screen flex flex-col bg-ivory text-ink">
       <a
@@ -20,9 +23,9 @@ export function MainLayout() {
       <main id="main-content" className="flex-1">
         <Outlet />
       </main>
-      <Footer />
+      <Footer bottomBarRef={footerBottomRef} />
       <MobileNavigation />
-      <WhatsAppButton />
+      <WhatsAppButton footerBottomRef={footerBottomRef} />
       <SearchModal />
       <CartDrawer />
       <QuickShopModal />

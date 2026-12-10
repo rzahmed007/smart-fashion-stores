@@ -19,7 +19,7 @@ export function ShopByOccasionSection() {
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
   return (
-    <section aria-label="Shop by Occasion" className="py-12 sm:py-16 lg:py-20 bg-ivory">
+    <section aria-label="Shop by Occasion" className="pt-8 pb-10 sm:pt-9 sm:pb-11 lg:pt-9 lg:pb-11 bg-ivory">
       <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
         <SectionHeader
           eyebrow="Dressed for Every Moment"
@@ -27,6 +27,8 @@ export function ShopByOccasionSection() {
           subtitle="From breathable daytime cottons to luminous Banarasi festive ensembles."
           actionLabel="View All Categories"
           actionTo="/shop"
+          align="center"
+          variant="editorial"
         />
 
         <ScrollRevealGrid

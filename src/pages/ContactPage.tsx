@@ -1,29 +1,58 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { motion, useInView } from 'framer-motion';
 import {
+  ArrowUpRight,
+  Building2,
+  Check,
   CheckCircle2,
-  Clock,
+  Copy,
+  ExternalLink,
   HelpCircle,
-  Info,
   Mail,
   MapPin,
   MessageCircle,
   Phone,
+  ShieldCheck,
 } from 'lucide-react';
-import { CONTACT_INFO_PLACEHOLDERS, FAQ_CATEGORIES } from '@/data/brandContent';
+import { BUSINESS_INFO, FAQ_CATEGORIES } from '@/data/brandContent';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { cn } from '@/utils/cn';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
+import { WhatsAppBrandIcon } from '@/components/ui/WhatsAppBrandIcon';
+
+const EDITORIAL_EASE = [0.22, 1, 0.36, 1] as const;
 
 export default function ContactPage() {
+  const channelSectionRef = useRef<HTMLDivElement>(null);
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const [ioUnsupported] = useState(
+    () => typeof window !== 'undefined' && typeof IntersectionObserver === 'undefined'
+  );
+  const channelInView = useInView(channelSectionRef, { once: true, amount: 0.25 });
+  const channelRevealed = reducedMotion || ioUnsupported || channelInView;
+
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
+  const [copiedAddress, setCopiedAddress] = useState(false);
   const [status, setStatus] = useState<{
     type: 'idle' | 'success' | 'error';
     text?: string;
   }>({ type: 'idle' });
+
+  const handleCopyAddress = async () => {
+    try {
+      await navigator.clipboard.writeText(BUSINESS_INFO.contactPageAddress);
+      setCopiedAddress(true);
+      window.setTimeout(() => setCopiedAddress(false), 2000);
+    } catch {
+      // Clipboard API unavailable in restricted contexts
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -50,7 +79,7 @@ export default function ContactPage() {
 
     setStatus({
       type: 'error',
-      text: 'Online contact form submission is not yet connected. Please email us directly for assistance.',
+      text: `Online contact form submission is not yet connected. Please call or WhatsApp ${BUSINESS_INFO.phoneDisplay} for immediate assistance.`,
     });
   };
 
@@ -61,79 +90,214 @@ export default function ContactPage() {
       <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
         <Breadcrumb items={[{ label: 'Contact Us' }]} />
 
-        <div className="max-w-2xl pb-8">
+        <div className="max-w-2xl pb-5 sm:pb-6">
           <p className="font-sans text-xs font-medium uppercase tracking-[0.2em] text-brand-secondary">
-            Customer Concierge · Client Demo
+            Customer Concierge
           </p>
           <h1 className="mt-2 font-serif text-[32px] sm:text-[42px] font-medium leading-[1.1] text-ink">
             Contact Us
           </h1>
           <p className="mt-2.5 font-sans text-sm sm:text-base leading-relaxed text-ink-secondary">
-            Need styling advice, sizing assistance, or order support? Reach out through the demo
-            concierge form below or explore our Frequently Asked Questions.
+            Need styling advice, sizing assistance, or order support? Connect with{' '}
+            {BUSINESS_INFO.businessName} directly using the details below or explore our Frequently
+            Asked Questions.
           </p>
         </div>
 
+        {/* Official WhatsApp Channel Section */}
+        <motion.div
+          ref={channelSectionRef}
+          initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+          animate={channelRevealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+          transition={{ duration: reducedMotion ? 0.01 : 0.65, ease: EDITORIAL_EASE }}
+          aria-labelledby="whatsapp-channel-heading"
+          className="relative mb-6 sm:mb-8 overflow-hidden rounded-[6px] border border-[#B59A5B]/35 bg-[linear-gradient(135deg,#263F12_0%,#203D19_58%,#1A3114_100%)] px-5 py-5 sm:px-7 sm:py-6 lg:px-9 lg:py-6 text-ivory shadow-[0_14px_32px_-20px_rgba(32,61,25,0.5)]"
+        >
+          {/* Subtle champagne-gold & muted-green decorative hairlines */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#CBB070]/65 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-20 -top-20 h-52 w-52 rounded-full bg-brand-secondary/15 blur-3xl"
+          />
+
+          <div className="relative flex flex-col items-center text-center lg:flex-row lg:items-center lg:justify-between lg:text-left gap-5 lg:gap-8">
+            <div className="max-w-2xl">
+              <div className="inline-flex items-center justify-center lg:justify-start gap-2 mb-1.5">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-[#DFC890]/40 bg-white/10 text-[#DFC890]">
+                  <WhatsAppBrandIcon className="w-3 h-3" />
+                </span>
+                <p className="typo-label text-[10.5px] tracking-[0.2em] text-[#DFC890]">
+                  STAY CONNECTED
+                </p>
+                <span
+                  aria-hidden="true"
+                  className="hidden sm:block h-px w-8 bg-gradient-to-r from-[#DFC890]/60 to-transparent"
+                />
+              </div>
+
+              <h2
+                id="whatsapp-channel-heading"
+                className="font-display font-semibold text-[25px] sm:text-[30px] lg:text-[32px] leading-[1.12] tracking-[-0.01em] text-ivory"
+              >
+                Join Our WhatsApp Channel
+              </h2>
+
+              <p className="mt-1.5 typo-body text-xs sm:text-sm leading-relaxed text-ivory/85 max-w-xl mx-auto lg:mx-0">
+                Be the first to discover new collections, exclusive launches, styling inspiration and
+                updates from Smart Fashion Stores.
+              </p>
+            </div>
+
+            <div className="w-full sm:w-auto lg:w-[320px] lg:shrink-0 flex flex-col items-center lg:items-end text-center lg:text-right gap-2">
+              <a
+                href={BUSINESS_INFO.whatsappChannelUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Follow our channel on WhatsApp (opens in a new tab)"
+                className={cn(
+                  'group/wa w-full sm:w-auto inline-flex items-center justify-center gap-2.5 min-h-[44px] px-6 py-2.5 rounded-[4px] bg-ivory text-[#203D19] border border-[#DFC890]/60 typo-label text-[11px] tracking-[0.14em] shadow-sm transition-all duration-300 ease-out hover:bg-[#F3EEDB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFC890] focus-visible:ring-offset-2 focus-visible:ring-offset-brand-green',
+                  !reducedMotion &&
+                    'hover:-translate-y-0.5 hover:shadow-[0_10px_22px_-10px_rgba(0,0,0,0.45)]'
+                )}
+              >
+                <WhatsAppBrandIcon
+                  className={cn(
+                    'w-4 h-4 text-[#1E5631] shrink-0 transition-transform duration-300 ease-out',
+                    !reducedMotion && 'group-hover/wa:scale-110'
+                  )}
+                />
+                <span>FOLLOW OUR CHANNEL</span>
+                <ArrowUpRight
+                  className={cn(
+                    'w-3.5 h-3.5 text-[#203D19] shrink-0 transition-transform duration-300 ease-out',
+                    !reducedMotion &&
+                      'group-hover/wa:translate-x-0.5 group-hover/wa:-translate-y-0.5'
+                  )}
+                  aria-hidden="true"
+                />
+              </a>
+
+              <p className="font-sans text-[11.5px] leading-snug text-ivory/75 max-w-sm lg:max-w-[300px]">
+                Stay connected with Smart Fashion Stores. Updates, inspiration and new arrivals,
+                delivered directly to your WhatsApp.
+              </p>
+            </div>
+          </div>
+        </motion.div>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          {/* Contact Details Column */}
+          {/* Official Business Contact Details Column */}
           <div className="lg:col-span-5 space-y-5">
             <div className="bg-white border border-border rounded-[4px] p-6 space-y-5">
-              <div className="rounded-[4px] border border-brand-green/25 bg-ivory p-3.5 flex items-start gap-2.5">
-                <Info className="w-4 h-4 text-brand-green shrink-0 mt-0.5" />
-                <p className="font-sans text-xs text-ink-secondary">
-                  Provisional contact details shown below pending final client confirmation.
+              <div className="border-b border-border pb-3.5">
+                <p className="font-sans text-[11px] font-medium uppercase tracking-[0.16em] text-brand-secondary">
+                  Business Name
                 </p>
+                <h2 className="mt-1 font-serif text-2xl font-medium text-ink flex items-center gap-2">
+                  <Building2 className="w-5 h-5 text-brand-green shrink-0" aria-hidden="true" />
+                  <span>{BUSINESS_INFO.businessName}</span>
+                </h2>
               </div>
 
               <div className="space-y-4 font-sans text-sm">
+                {/* Visit Us */}
                 <div className="flex items-start gap-3">
-                  <Mail className="w-4 h-4 text-brand-green shrink-0 mt-1" />
-                  <div>
-                    <p className="text-xs uppercase tracking-wider text-ink-secondary">Email</p>
-                    <p className="font-medium text-ink">{CONTACT_INFO_PLACEHOLDERS.supportEmail}</p>
+                  <MapPin className="w-4 h-4 text-brand-green shrink-0 mt-1" aria-hidden="true" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs uppercase tracking-wider text-ink-secondary">Visit Us</p>
+                    <p className="mt-0.5 text-ink leading-relaxed">
+                      {BUSINESS_INFO.contactPageAddress}
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyAddress()}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border border-border bg-ivory/60 font-sans text-xs font-medium text-ink hover:border-brand-green hover:text-brand-green transition-colors"
+                      >
+                        {copiedAddress ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-brand-green" aria-hidden="true" />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Copy Address</span>
+                          </>
+                        )}
+                      </button>
+                      <a
+                        href={BUSINESS_INFO.mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-sans text-xs font-medium text-brand-green hover:underline"
+                      >
+                        <span>View on Google Maps</span>
+                        <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                      </a>
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3">
-                  <Phone className="w-4 h-4 text-brand-green shrink-0 mt-1" />
+                {/* Call Us */}
+                <div className="flex items-start gap-3 pt-1 border-t border-border/60">
+                  <Phone className="w-4 h-4 text-brand-green shrink-0 mt-1" aria-hidden="true" />
                   <div>
-                    <p className="text-xs uppercase tracking-wider text-ink-secondary">Phone</p>
-                    <p className="font-medium text-ink">{CONTACT_INFO_PLACEHOLDERS.supportPhone}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <MessageCircle className="w-4 h-4 text-brand-green shrink-0 mt-1" />
-                  <div>
-                    <p className="text-xs uppercase tracking-wider text-ink-secondary">WhatsApp</p>
+                    <p className="text-xs uppercase tracking-wider text-ink-secondary">Call Us</p>
                     <a
-                      href="https://wa.me/919820000000"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-medium text-brand-green hover:underline"
+                      href={BUSINESS_INFO.phoneHref}
+                      className="mt-0.5 inline-block font-medium text-brand-green hover:underline"
                     >
-                      {CONTACT_INFO_PLACEHOLDERS.whatsappNumber}
+                      {BUSINESS_INFO.phoneDisplay}
                     </a>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3">
-                  <MapPin className="w-4 h-4 text-brand-green shrink-0 mt-1" />
+                {/* WhatsApp */}
+                <div className="flex items-start gap-3 pt-1 border-t border-border/60">
+                  <MessageCircle className="w-4 h-4 text-brand-green shrink-0 mt-1" aria-hidden="true" />
                   <div>
-                    <p className="text-xs uppercase tracking-wider text-ink-secondary">
-                      Business Address
-                    </p>
-                    <p className="text-ink">{CONTACT_INFO_PLACEHOLDERS.addressLine}</p>
+                    <p className="text-xs uppercase tracking-wider text-ink-secondary">WhatsApp</p>
+                    <a
+                      href={BUSINESS_INFO.whatsappHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-0.5 inline-block font-medium text-brand-green hover:underline"
+                    >
+                      {BUSINESS_INFO.phoneDisplay}
+                    </a>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3">
-                  <Clock className="w-4 h-4 text-brand-green shrink-0 mt-1" />
+                {/* Verified Email (hidden until verified) */}
+                {BUSINESS_INFO.verifiedEmail && (
+                  <div className="flex items-start gap-3 pt-1 border-t border-border/60">
+                    <Mail className="w-4 h-4 text-brand-green shrink-0 mt-1" aria-hidden="true" />
+                    <div>
+                      <p className="text-xs uppercase tracking-wider text-ink-secondary">Email Us</p>
+                      <a
+                        href={`mailto:${BUSINESS_INFO.verifiedEmail}`}
+                        className="mt-0.5 inline-block font-medium text-brand-green hover:underline break-all"
+                      >
+                        {BUSINESS_INFO.verifiedEmail}
+                      </a>
+                    </div>
+                  </div>
+                )}
+
+                {/* Business Registration */}
+                <div className="flex items-start gap-3 pt-1 border-t border-border/60">
+                  <ShieldCheck className="w-4 h-4 text-brand-green shrink-0 mt-1" aria-hidden="true" />
                   <div>
                     <p className="text-xs uppercase tracking-wider text-ink-secondary">
-                      Business Hours
+                      Business Registration
                     </p>
-                    <p className="text-ink">{CONTACT_INFO_PLACEHOLDERS.businessHours}</p>
+                    <p className="mt-0.5 font-medium text-ink tracking-wide">
+                      GSTIN: {BUSINESS_INFO.gstin}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -143,7 +307,7 @@ export default function ContactPage() {
             <div className="bg-white border border-border rounded-[4px] p-6 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="font-serif text-xl font-medium text-ink flex items-center gap-2">
-                  <HelpCircle className="w-4 h-4 text-brand-green" />
+                  <HelpCircle className="w-4 h-4 text-brand-green" aria-hidden="true" />
                   <span>Quick Answers</span>
                 </h2>
                 <Link to="/faq" className="font-sans text-xs font-medium text-brand-green hover:underline">
@@ -167,10 +331,10 @@ export default function ContactPage() {
           <div className="lg:col-span-7">
             <div className="bg-white border border-border rounded-[4px] p-6 sm:p-8">
               <h2 className="font-serif text-2xl sm:text-3xl font-medium text-ink">
-                Send a Message (Demo)
+                Send a Message
               </h2>
               <p className="mt-1 font-sans text-xs text-ink-secondary">
-                Simulated form submission — no data is sent to external email or CRM services.
+                Share your sizing, styling, or order inquiry below.
               </p>
 
               <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
@@ -264,7 +428,7 @@ export default function ContactPage() {
                 )}
 
                 <Button type="submit" variant="primary" size="lg">
-                  Submit Inquiry (Demo)
+                  Submit Inquiry
                 </Button>
               </form>
             </div>

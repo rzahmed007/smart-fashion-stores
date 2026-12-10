@@ -26,6 +26,7 @@ import { useCartStore } from '@/store/useCartStore';
 import { useWishlistStore } from '@/store/useWishlistStore';
 import { useUIStore } from '@/store/useUIStore';
 import { applySeoMeta } from '@/utils/seo';
+import { BUSINESS_INFO } from '@/data/brandContent';
 import type { ColorVariant, ProductSize } from '@/types';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
@@ -285,7 +286,7 @@ export default function ProductDetailsPage() {
     });
   };
 
-  const whatsappInquiryUrl = `https://wa.me/919820000000?text=${encodeURIComponent(
+  const whatsappInquiryUrl = `${BUSINESS_INFO.whatsappHref}?text=${encodeURIComponent(
     `Hello Smart Fashion Stores, I have a question about ${product.name} (SKU: ${product.sku}).`
   )}`;
 

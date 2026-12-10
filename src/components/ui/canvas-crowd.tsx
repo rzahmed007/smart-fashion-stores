@@ -167,7 +167,7 @@ export function CrowdCanvas({
     const resetPeep = ({ stage: st, peep }: { stage: typeof stage; peep: Peep }) => {
       const direction = Math.random() > 0.5 ? 1 : -1;
       const depthNorm = gsap.parseEase('power2.in')(Math.random());
-      const depthSpread = Math.min(48, Math.max(18, st.height * 0.22));
+      const depthSpread = Math.min(34, Math.max(12, st.height * 0.16));
       const offsetY = -depthSpread * depthNorm;
       const startY = st.height - peep.drawHeight + offsetY + 4;
 
@@ -297,7 +297,7 @@ export function CrowdCanvas({
     const addPeepToCrowd = (staticSlot?: { index: number; total: number }) => {
       if (!availablePeeps.length) return null;
       const peep = removeRandomFromArray(availablePeeps);
-      const scaleFactor = Math.min(1, Math.max(0.42, (stage.height * 0.78) / spriteCellHeight));
+      const scaleFactor = Math.min(1, Math.max(0.32, (stage.height * 0.84) / spriteCellHeight));
       peep.setScale(scaleFactor);
 
       const props = resetPeep({ peep, stage });
@@ -374,12 +374,15 @@ export function CrowdCanvas({
     syncPauseRef.current = syncPlayState;
 
     const initCrowd = () => {
-      const limit = Math.min(availablePeeps.length, maxPeepsRef.current);
+      const responsiveDensity = Math.max(maxPeepsRef.current, Math.round(stage.width / 56));
+      const limit = Math.min(availablePeeps.length, responsiveDensity);
       const isStatic = reducedMotionRef.current;
       for (let i = 0; i < limit; i++) {
         const peep = addPeepToCrowd(isStatic ? { index: i, total: limit } : undefined);
         if (peep?.walk && !isStatic) {
-          peep.walk.progress(Math.random());
+          // Distribute initial positions evenly across the full strip width with gentle jitter
+          const slotProgress = (i + 0.15 + Math.random() * 0.7) / limit;
+          peep.walk.progress(Math.min(0.98, Math.max(0.02, slotProgress)));
         }
       }
     };

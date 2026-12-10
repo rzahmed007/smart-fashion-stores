@@ -38,17 +38,17 @@ export function FooterCrowdSection() {
     <div
       ref={sectionRef}
       aria-label="Decorative animated crowd atelier illustration"
-      className="relative w-full overflow-hidden border-t border-[#B49A62]/30 border-b border-white/15 bg-gradient-to-b from-[#1F3713] via-[#243F17] to-[#263F12]"
+      className="relative w-full shrink-0 overflow-hidden border-t border-[#B49A62]/30 border-b border-white/15 bg-gradient-to-b from-[#1F3713] via-[#243F17] to-[#263F12]"
     >
       {/* Subtle Top Editorial Signature */}
       <motion.div
-        initial={reducedMotion ? false : { opacity: 0, y: 12 }}
-        animate={reducedMotion || hasEntered ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+        initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+        animate={reducedMotion || hasEntered ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
         transition={{ duration: reducedMotion ? 0.01 : 0.75, ease: EDITORIAL_EASE }}
-        className="mx-auto max-w-container px-4 sm:px-6 lg:px-8 pt-6 sm:pt-7 pb-1 flex items-center justify-center gap-3.5"
+        className="mx-auto max-w-container px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5 lg:pt-[clamp(16px,2.2svh,28px)] pb-1 flex items-center justify-center gap-3.5"
       >
         <span aria-hidden="true" className="h-px w-8 sm:w-12 bg-[#B49A62]/45" />
-        <p className="font-serif text-[11px] sm:text-xs uppercase tracking-[0.24em] text-[#D8C593]/90">
+        <p className="font-serif text-[11px] sm:text-xs uppercase tracking-[0.24em] text-[#D8C593]/95">
           Crafted with Character
         </p>
         <span aria-hidden="true" className="h-px w-8 sm:w-12 bg-[#B49A62]/45" />
@@ -56,10 +56,10 @@ export function FooterCrowdSection() {
 
       {/* Canvas Crowd Stage */}
       <motion.div
-        initial={reducedMotion ? false : { opacity: 0, y: 16 }}
-        animate={reducedMotion || hasEntered ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
+        initial={reducedMotion ? false : { opacity: 0, y: 14 }}
+        animate={reducedMotion || hasEntered ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
         transition={{ duration: reducedMotion ? 0.01 : 0.9, delay: 0.08, ease: EDITORIAL_EASE }}
-        className="relative w-full h-[160px] sm:h-[205px] lg:h-[245px] touch-pan-y"
+        className="relative w-full h-[138px] sm:h-[168px] lg:h-[clamp(175px,27svh,295px)] touch-pan-y"
       >
         <CrowdCanvas
           src="/images/peeps/all-peeps.png"
@@ -70,7 +70,7 @@ export function FooterCrowdSection() {
           reducedMotion={reducedMotion}
           interactive={isDesktop}
           speedScale={isDesktop ? 0.72 : 0.62}
-          maxPeeps={isDesktop ? 26 : isTablet ? 16 : 10}
+          maxPeeps={isDesktop ? 26 : isTablet ? 18 : 11}
           onLoadError={handleLoadError}
         />
 

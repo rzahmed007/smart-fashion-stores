@@ -17,6 +17,7 @@ import { AnnouncementBar } from '@/components/layout/AnnouncementBar';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { useIntroSequence } from '@/context/IntroSequenceContext';
 import { PRIMARY_NAV_ITEMS, type NavItem } from '@/data/navigation';
+import { BUSINESS_INFO } from '@/data/brandContent';
 import { useCartStore } from '@/store/useCartStore';
 import { useWishlistStore } from '@/store/useWishlistStore';
 import { useUIStore } from '@/store/useUIStore';
@@ -298,7 +299,7 @@ export function Header() {
             </button>
 
             <a
-              href="https://wa.me/919820000000?text=Hello%20Smart%20Fashion%20Stores%2C%20I%20would%20like%20assistance%20with%20an%20order."
+              href={`${BUSINESS_INFO.whatsappHref}?text=Hello%20Smart%20Fashion%20Stores%2C%20I%20would%20like%20assistance%20with%20an%20order.`}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="WhatsApp Inquiry"
@@ -668,7 +669,7 @@ export function Header() {
                   <span>My Account & Orders</span>
                 </button>
                 <a
-                  href="https://wa.me/919820000000"
+                  href={BUSINESS_INFO.whatsappHref}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full h-10 px-3 rounded-[4px] bg-brand-green text-white flex items-center justify-center gap-2 font-sans text-sm font-medium"

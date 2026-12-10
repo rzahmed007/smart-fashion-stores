@@ -4,15 +4,13 @@ import { cn } from '@/utils/cn';
 interface BrandLogoProps {
   variant?: 'dark' | 'light';
   size?: 'header' | 'drawer' | 'footer';
-  /** @deprecated Wordmark is embedded in horizontal SP.svg */
-  showTagline?: boolean;
   className?: string;
 }
 
-const SIZE_CLASSES: Record<NonNullable<BrandLogoProps['size']>, string> = {
-  header: 'h-12 sm:h-14 lg:h-14 xl:h-16 w-auto',
-  drawer: 'h-14 sm:h-16 w-auto',
-  footer: 'h-16 sm:h-20 lg:h-24 w-auto',
+const CONTAINER_WIDTH_CLASSES: Record<NonNullable<BrandLogoProps['size']>, string> = {
+  header: 'w-[118px] sm:w-[132px] lg:w-[138px] xl:w-[150px]',
+  drawer: 'w-[138px] sm:w-[152px]',
+  footer: 'w-[155px] sm:w-[165px] lg:w-[172px]',
 };
 
 export function BrandLogo({
@@ -25,25 +23,30 @@ export function BrandLogo({
   return (
     <Link
       to="/"
-      className={cn('inline-flex items-center group focus:outline-none', className)}
+      className={cn(
+        'inline-flex items-center shrink-0 group focus:outline-none',
+        CONTAINER_WIDTH_CLASSES[size],
+        className
+      )}
       aria-label="Smart Fashion Stores — Home"
     >
       <img
-        src="/images/logo/sf-logo.png"
+        src="/images/logo/logo-OG.svg"
         alt="Smart Fashion Stores"
-        width={1600}
-        height={450}
+        width={1280}
+        height={369}
         decoding="async"
         style={
           isLight
-            ? { filter: 'invert(1) contrast(1.1) brightness(1.05)' }
-            : { filter: 'brightness(1.045) contrast(1.05)' }
+            ? {
+                filter:
+                  'grayscale(1) invert(1) contrast(1.16) brightness(1.14) sepia(0.12)',
+              }
+            : { filter: 'brightness(1.02) contrast(1.04)' }
         }
         className={cn(
-          'object-contain transition-transform duration-300 group-hover:scale-[1.02] select-none',
-          size === 'header' ? 'object-center lg:object-left' : 'object-left',
-          isLight ? 'mix-blend-screen' : 'mix-blend-multiply',
-          SIZE_CLASSES[size]
+          'block w-full h-auto object-contain transition-transform duration-300 motion-reduce:transition-none group-hover:scale-[1.02] select-none',
+          isLight ? 'mix-blend-screen' : 'mix-blend-multiply'
         )}
       />
     </Link>

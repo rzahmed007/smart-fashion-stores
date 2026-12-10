@@ -7,6 +7,7 @@ import { ShopByOccasionSection } from '@/components/home/ShopByOccasionSection';
 import { ReadyToWearSection } from '@/components/home/ReadyToWearSection';
 import { TestimonialsSection } from '@/components/home/TestimonialsSection';
 import { ShoppingBenefitsSection } from '@/components/home/ShoppingBenefitsSection';
+import { StoreBenefitsBar } from '@/components/home/StoreBenefitsBar';
 
 export default function HomePage() {
   return (
@@ -20,6 +21,7 @@ export default function HomePage() {
       <ReadyToWearSection />
       <TestimonialsSection />
       <ShoppingBenefitsSection />
+      <StoreBenefitsBar />
       {/* Temporarily hidden until backend WhatsApp subscription API is integrated */}
     </>
   );

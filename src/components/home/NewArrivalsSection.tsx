@@ -16,7 +16,7 @@ export function NewArrivalsSection() {
   );
 
   return (
-    <section className="py-12 sm:py-16 lg:py-20 bg-ivory">
+    <section className="pt-8 pb-10 sm:pt-9 sm:pb-11 lg:pt-9 lg:pb-11 bg-ivory">
       <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
         <SectionHeader
           eyebrow="Just Landed"
@@ -24,6 +24,8 @@ export function NewArrivalsSection() {
           subtitle="Freshly tailored silhouettes in handwoven Chanderi, botanical cottons, and festive zari."
           actionLabel="Shop All New Arrivals"
           actionTo="/new-arrivals"
+          align="center"
+          variant="editorial"
         />
 
         {isLoading && products.length === 0 ? (

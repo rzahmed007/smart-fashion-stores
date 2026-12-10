@@ -20,12 +20,36 @@ export interface PolicyDocument {
   }[];
 }
 
-export const CONTACT_INFO_PLACEHOLDERS = {
-  supportEmail: 'concierge@smartfashionstores.com (Placeholder)',
-  supportPhone: '+91 98200 00000 (Placeholder)',
-  whatsappNumber: '+91 98200 00000 (Demo Concierge)',
-  addressLine: 'Smart Fashion Stores Flagship Desk — Address Pending Client Confirmation',
-  businessHours: 'Monday – Saturday, 10:00 AM – 7:00 PM IST (Provisional)',
+export interface BusinessInfo {
+  businessName: string;
+  gstin: string;
+  phoneDisplay: string;
+  phoneHref: string;
+  whatsappHref: string;
+  /** Official WhatsApp destination URL for the Contact Us channel section; replace when a channel invite URL is issued. */
+  whatsappChannelUrl: string;
+  addressFull: string;
+  contactPageAddress: string;
+  mapsUrl: string;
+  /** Unverified email addresses are omitted until explicitly confirmed. */
+  verifiedEmail: string | null;
+}
+
+export const BUSINESS_INFO: BusinessInfo = {
+  businessName: 'SMART FASHION STORES',
+  gstin: '24JFYPM3015R1ZI',
+  phoneDisplay: '+91 95861 69202',
+  phoneHref: 'tel:+919586169202',
+  whatsappHref: 'https://wa.me/919586169202',
+  whatsappChannelUrl: 'https://api.whatsapp.com/send?phone=919586169202',
+  addressFull:
+    'A-401 Werribee Victoria, Opp. Prince Park, Jahangirpura, Surat, District: Surat, State: Gujarat, PIN Code: 395005, India.',
+  contactPageAddress:
+    'A-401 Werribee Victoria, Opp. Prince Park, Jahangirpura, Surat, Gujarat - 395005, India.',
+  mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+    'A-401 Werribee Victoria, Opp. Prince Park, Jahangirpura, Surat, Gujarat 395005, India'
+  )}`,
+  verifiedEmail: null,
 };
 
 export const ABOUT_PAGE_CONTENT = {

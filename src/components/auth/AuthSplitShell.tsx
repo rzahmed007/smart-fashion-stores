@@ -48,9 +48,12 @@ export function AuthSplitShell() {
             <div className="lg:hidden order-1 bg-gradient-to-b from-[#FAF8ED] to-[#F2EFE0]/80 border-b border-border px-4 pt-4 pb-2">
               <div className="flex items-center justify-between mb-1">
                 <img
-                  src="/images/logo/SP.svg"
+                  src="/images/logo/logo-OG.svg"
                   alt="Smart Fashion Stores"
-                  className="h-7 w-auto object-contain"
+                  width={1280}
+                  height={369}
+                  decoding="async"
+                  className="w-[120px] sm:w-[132px] h-auto object-contain mix-blend-multiply"
                 />
                 <span className="font-sans text-[9.5px] font-medium uppercase tracking-[0.18em] text-brand-secondary">
                   Heritage Chanderi Edit
@@ -69,9 +72,12 @@ export function AuthSplitShell() {
               {/* Official Horizontal Brand Logo Header (Desktop) */}
               <div className="hidden lg:flex items-center justify-between gap-4 pb-5 mb-6 border-b border-border/70">
                 <img
-                  src="/images/logo/SP.svg"
+                  src="/images/logo/logo-OG.svg"
                   alt="Smart Fashion Stores"
-                  className="h-9 w-auto object-contain"
+                  width={1280}
+                  height={369}
+                  decoding="async"
+                  className="w-[144px] h-auto object-contain mix-blend-multiply"
                 />
                 <span className="font-sans text-[10px] font-medium uppercase tracking-[0.2em] text-brand-secondary">
                   Smart Fashion Stores

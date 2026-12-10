@@ -23,7 +23,7 @@ export function ShopByCategorySection() {
   return (
     <section
       aria-label="Discover Your Style Categories"
-      className="py-14 sm:py-16 lg:py-20 bg-ivory"
+      className="pt-8 pb-10 sm:pt-9 sm:pb-11 lg:pt-9 lg:pb-11 bg-ivory"
     >
       <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
         <SectionHeader
@@ -32,7 +32,8 @@ export function ShopByCategorySection() {
           subtitle="Thoughtfully crafted ethnic staples, tailored workwear, and heirloom festive weaves."
           actionLabel="View All Categories"
           actionTo="/shop"
-          className="mb-8 md:mb-11"
+          align="center"
+          variant="editorial"
         />
 
         {isLoading && categories.length === 0 ? (

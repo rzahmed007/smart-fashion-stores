@@ -16,7 +16,7 @@ export function BestSellersSection() {
   );
 
   return (
-    <section className="py-12 sm:py-16 lg:py-20 bg-ivory">
+    <section className="pt-8 pb-10 sm:pt-9 sm:pb-11 lg:pt-9 lg:pb-11 bg-ivory">
       <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
         <SectionHeader
           eyebrow="Most Coveted"
@@ -24,6 +24,8 @@ export function BestSellersSection() {
           subtitle="Signature Smart Fashion favourites loved for their crisp drape and enduring comfort."
           actionLabel="View All Best Sellers"
           actionTo="/shop?sort=bestseller"
+          align="center"
+          variant="editorial"
         />
 
         {isLoading && products.length === 0 ? (

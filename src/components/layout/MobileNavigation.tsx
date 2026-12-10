@@ -11,7 +11,7 @@ export function MobileNavigation() {
   return (
     <nav
       aria-label="Mobile bottom navigation"
-      className="fixed inset-x-0 bottom-0 z-40 lg:hidden bg-ivory/95 backdrop-blur-md border-t border-border"
+      className="fixed inset-x-0 bottom-0 z-40 lg:hidden bg-ivory/95 backdrop-blur-md border-t border-border pb-[env(safe-area-inset-bottom)]"
     >
       <div className="grid grid-cols-5 h-16">
         <NavLink

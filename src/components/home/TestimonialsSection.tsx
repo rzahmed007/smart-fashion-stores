@@ -28,18 +28,13 @@ function TestimonialCard({ review }: { review: Testimonial }) {
       />
 
       <div>
-        <div className="flex items-center justify-between gap-2 mb-4">
-          <div
-            className="flex items-center gap-1 text-brand-green"
-            aria-label={`${review.rating} out of 5 stars`}
-          >
-            {Array.from({ length: review.rating }).map((_, idx) => (
-              <Star key={idx} className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-            ))}
-          </div>
-          <span className="px-2 py-0.5 rounded-[2px] bg-ivory border border-border typo-label text-[9.5px] tracking-[0.12em] text-ink-secondary">
-            Sample Review
-          </span>
+        <div
+          className="flex items-center gap-1 text-brand-green mb-4"
+          aria-label={`${review.rating} out of 5 stars`}
+        >
+          {Array.from({ length: review.rating }).map((_, idx) => (
+            <Star key={idx} className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+          ))}
         </div>
 
         <blockquote className="font-serif text-lg sm:text-[19px] leading-relaxed text-ink italic">
