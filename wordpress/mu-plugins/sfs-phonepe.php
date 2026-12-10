@@ -32,7 +32,11 @@ function sfs_ppe_get_credentials(): array {
         : (string) ($wc_settings['webhook_password'] ?? '');
 
     $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
-    $is_production_host = ($host === 's.smartfashionstores.in');
+    $is_production_host = in_array($host, [
+        's.smartfashionstores.in',
+        'smartfashionstores.in',
+        'www.smartfashionstores.in'
+    ], true);
     $is_prod = in_array($env, ['prod', 'production', 'live'], true);
     if ($is_production_host && !$is_prod) {
         return [
@@ -83,7 +87,7 @@ add_action('plugins_loaded', function () {
             $this->init_form_fields();
             $this->init_settings();
             $this->title = $this->get_option('title', 'PhonePe (UPI / Cards / NetBanking)');
-            $this->enabled = $this->get_option('enabled', 'yes');
+            $this->enabled = $this->get_option('enabled', 'no');
             add_action(
                 'woocommerce_update_options_payment_gateways_' . $this->id,
                 array($this, 'process_admin_options')
@@ -96,7 +100,7 @@ add_action('plugins_loaded', function () {
                     'title' => 'Enable/Disable',
                     'type' => 'checkbox',
                     'label' => 'Enable PhonePe (Headless React)',
-                    'default' => 'yes',
+                    'default' => 'no',
                 ],
                 'title' => [
                     'title' => 'Title',
