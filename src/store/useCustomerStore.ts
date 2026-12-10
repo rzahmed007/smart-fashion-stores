@@ -1,106 +1,266 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
 import {
-  DEMO_CUSTOMER_PROFILE,
-  DEMO_ORDERS,
-  DEMO_SAVED_ADDRESSES,
-} from '@/data/customer';
-import type { CustomerProfile, OrderSummary, SavedAddress } from '@/types';
+  authApi,
+  type AuthUser,
+  type CustomerOrderDetail,
+  type CustomerOrderSummary,
+} from '@/services/authApi';
+
+export interface CustomerAddress {
+  first_name: string;
+  last_name: string;
+  address_1: string;
+  address_2: string;
+  city: string;
+  state: string;
+  postcode: string;
+  country: string;
+  phone: string;
+}
+
+const EMPTY_ADDRESS: CustomerAddress = {
+  first_name: '',
+  last_name: '',
+  address_1: '',
+  address_2: '',
+  city: '',
+  state: '',
+  postcode: '',
+  country: 'IN',
+  phone: '',
+};
 
 interface CustomerState {
   isAuthenticated: boolean;
-  rememberMe: boolean;
-  profile: CustomerProfile;
-  addresses: SavedAddress[];
-  orders: OrderSummary[];
-  loginDemoSession: (overrides?: Partial<CustomerProfile>, rememberMe?: boolean) => void;
-  logoutDemoSession: () => void;
-  updateProfile: (updates: Partial<CustomerProfile>) => void;
-  addAddress: (address: Omit<SavedAddress, 'id'>) => void;
-  updateAddress: (id: string, updates: Omit<SavedAddress, 'id'>) => void;
-  deleteAddress: (id: string) => void;
-  setDefaultAddress: (id: string) => void;
-  addOrder: (order: OrderSummary) => void;
+  isBootstrapping: boolean;
+  isLoading: boolean;
+  error: string | null;
+  profile: AuthUser | null;
+  billingAddress: CustomerAddress;
+  shippingAddress: CustomerAddress;
+  orders: CustomerOrderSummary[];
+  ordersTotal: number;
+  ordersTotalPages: number;
+  selectedOrder: CustomerOrderDetail | null;
+  bootstrapSession: () => Promise<void>;
+  login: (identifier: string, password: string, rememberMe?: boolean) => Promise<void>;
+  register: (payload: {
+    fullName: string;
+    email: string;
+    phone: string;
+    password: string;
+  }) => Promise<void>;
+  logout: () => Promise<void>;
+  updateProfile: (payload: { fullName: string; phone: string }) => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  fetchAddresses: () => Promise<void>;
+  saveAddress: (type: 'billing' | 'shipping', address: CustomerAddress) => Promise<void>;
+  fetchOrders: (page?: number, perPage?: number) => Promise<void>;
+  fetchOrderById: (orderId: string) => Promise<CustomerOrderDetail | null>;
+  clearError: () => void;
 }
 
-export const useCustomerStore = create<CustomerState>()(
-  persist(
-    (set) => ({
-      isAuthenticated: false,
-      rememberMe: true,
-      profile: DEMO_CUSTOMER_PROFILE,
-      addresses: DEMO_SAVED_ADDRESSES,
-      orders: DEMO_ORDERS,
+function normalizeAddress(raw?: Record<string, string>): CustomerAddress {
+  return {
+    first_name: raw?.first_name ?? '',
+    last_name: raw?.last_name ?? '',
+    address_1: raw?.address_1 ?? '',
+    address_2: raw?.address_2 ?? '',
+    city: raw?.city ?? '',
+    state: raw?.state ?? '',
+    postcode: raw?.postcode ?? '',
+    country: raw?.country || 'IN',
+    phone: raw?.phone ?? '',
+  };
+}
 
-      loginDemoSession: (overrides, rememberMe = true) =>
-        set((state) => ({
-          isAuthenticated: true,
-          rememberMe,
-          profile: overrides ? { ...state.profile, ...overrides } : state.profile,
-        })),
+let bootstrapPromise: Promise<void> | null = null;
 
-      logoutDemoSession: () => set({ isAuthenticated: false }),
+export const useCustomerStore = create<CustomerState>((set, get) => ({
+  isAuthenticated: false,
+  isBootstrapping: true,
+  isLoading: false,
+  error: null,
+  profile: null,
+  billingAddress: EMPTY_ADDRESS,
+  shippingAddress: EMPTY_ADDRESS,
+  orders: [],
+  ordersTotal: 0,
+  ordersTotalPages: 1,
+  selectedOrder: null,
 
-      updateProfile: (updates) =>
-        set((state) => ({
-          profile: { ...state.profile, ...updates },
-        })),
+  clearError: () => set({ error: null }),
 
-      addAddress: (address) =>
-        set((state) => {
-          const newId = `addr-${Date.now()}`;
-          const shouldBeDefault = address.isDefault || state.addresses.length === 0;
-          const normalizedExisting = shouldBeDefault
-            ? state.addresses.map((a) => ({ ...a, isDefault: false }))
-            : state.addresses;
-          return {
-            addresses: [
-              ...normalizedExisting,
-              { ...address, id: newId, isDefault: shouldBeDefault },
-            ],
-          };
-        }),
+  bootstrapSession: async () => {
+    if (bootstrapPromise) return bootstrapPromise;
+    set({ isBootstrapping: true });
+    bootstrapPromise = (async () => {
+      try {
+        const res = await authApi.bootstrapSession();
+        if (res.authenticated && res.user) {
+          set({
+            isAuthenticated: true,
+            profile: res.user,
+            isBootstrapping: false,
+          });
+        } else {
+          set({
+            isAuthenticated: false,
+            profile: null,
+            isBootstrapping: false,
+          });
+        }
+      } catch {
+        set({
+          isAuthenticated: false,
+          profile: null,
+          isBootstrapping: false,
+        });
+      } finally {
+        bootstrapPromise = null;
+      }
+    })();
+    return bootstrapPromise;
+  },
 
-      updateAddress: (id, updates) =>
-        set((state) => {
-          const shouldBeDefault = updates.isDefault;
-          return {
-            addresses: state.addresses.map((addr) => {
-              if (addr.id === id) {
-                return { ...updates, id };
-              }
-              return shouldBeDefault ? { ...addr, isDefault: false } : addr;
-            }),
-          };
-        }),
-
-      deleteAddress: (id) =>
-        set((state) => {
-          const remaining = state.addresses.filter((a) => a.id !== id);
-          if (remaining.length > 0 && !remaining.some((a) => a.isDefault)) {
-            remaining[0] = { ...remaining[0], isDefault: true };
-          }
-          return { addresses: remaining };
-        }),
-
-      setDefaultAddress: (id) =>
-        set((state) => ({
-          addresses: state.addresses.map((a) => ({
-            ...a,
-            isDefault: a.id === id,
-          })),
-        })),
-
-      addOrder: (order) =>
-        set((state) => ({
-          orders: [
-            order,
-            ...state.orders.filter((existing) => existing.orderId !== order.orderId),
-          ],
-        })),
-    }),
-    {
-      name: 'sfs-customer-demo-storage',
+  login: async (identifier, password, rememberMe = true) => {
+    set({ isLoading: true, error: null });
+    try {
+      const res = await authApi.login({ identifier, password, rememberMe });
+      set({
+        isAuthenticated: true,
+        profile: res.user,
+        isLoading: false,
+        error: null,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unable to sign in.';
+      set({ isLoading: false, error: message });
+      throw err;
     }
-  )
-);
+  },
+
+  register: async (payload) => {
+    set({ isLoading: true, error: null });
+    try {
+      const res = await authApi.register(payload);
+      set({
+        isAuthenticated: true,
+        profile: res.user,
+        isLoading: false,
+        error: null,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unable to create account.';
+      set({ isLoading: false, error: message });
+      throw err;
+    }
+  },
+
+  logout: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      await authApi.logout();
+    } finally {
+      set({
+        isAuthenticated: false,
+        profile: null,
+        billingAddress: EMPTY_ADDRESS,
+        shippingAddress: EMPTY_ADDRESS,
+        orders: [],
+        ordersTotal: 0,
+        ordersTotalPages: 1,
+        selectedOrder: null,
+        isLoading: false,
+        error: null,
+      });
+    }
+  },
+
+  updateProfile: async (payload) => {
+    set({ isLoading: true, error: null });
+    try {
+      const res = await authApi.updateProfile(payload);
+      set({ profile: res.user, isLoading: false });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unable to update profile.';
+      set({ isLoading: false, error: message });
+      throw err;
+    }
+  },
+
+  changePassword: async (currentPassword, newPassword) => {
+    set({ isLoading: true, error: null });
+    try {
+      await authApi.changePassword({ currentPassword, newPassword });
+      set({ isLoading: false });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unable to change password.';
+      set({ isLoading: false, error: message });
+      throw err;
+    }
+  },
+
+  fetchAddresses: async () => {
+    if (!get().isAuthenticated) return;
+    set({ isLoading: true, error: null });
+    try {
+      const res = await authApi.getAddresses();
+      set({
+        billingAddress: normalizeAddress(res.billing),
+        shippingAddress: normalizeAddress(res.shipping),
+        isLoading: false,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unable to load addresses.';
+      set({ isLoading: false, error: message });
+    }
+  },
+
+  saveAddress: async (type, address) => {
+    set({ isLoading: true, error: null });
+    try {
+      await authApi.updateAddress(type, address as unknown as Record<string, string>);
+      set((state) => ({
+        billingAddress: type === 'billing' ? address : state.billingAddress,
+        shippingAddress: type === 'shipping' ? address : state.shippingAddress,
+        isLoading: false,
+      }));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unable to save address.';
+      set({ isLoading: false, error: message });
+      throw err;
+    }
+  },
+
+  fetchOrders: async (page = 1, perPage = 10) => {
+    if (!get().isAuthenticated) return;
+    set({ isLoading: true, error: null });
+    try {
+      const res = await authApi.getOrders(page, perPage);
+      set({
+        orders: res.orders,
+        ordersTotal: res.total,
+        ordersTotalPages: res.totalPages,
+        isLoading: false,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unable to load orders.';
+      set({ isLoading: false, error: message });
+    }
+  },
+
+  fetchOrderById: async (orderId) => {
+    if (!get().isAuthenticated) return null;
+    set({ isLoading: true, error: null });
+    try {
+      const detail = await authApi.getOrderById(orderId);
+      set({ selectedOrder: detail, isLoading: false });
+      return detail;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unable to load order details.';
+      set({ selectedOrder: null, isLoading: false, error: message });
+      return null;
+    }
+  },
+}));

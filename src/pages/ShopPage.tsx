@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Search, SlidersHorizontal, X } from 'lucide-react';
 import { catalogService, type SortOption } from '@/services/catalogService';
+import { useCatalogStore } from '@/store/useCatalogStore';
+import { applySeoMeta } from '@/utils/seo';
 import { Breadcrumb, type BreadcrumbItem } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
 import { ProductGrid } from '@/components/product/ProductGrid';
 import {
   FilterContent,
-  PRICE_RANGES,
   type ActiveFiltersState,
 } from '@/components/product/FilterContent';
 import { FilterDrawer } from '@/components/product/FilterDrawer';
@@ -37,20 +38,19 @@ function parseListParam(value: string | null): string[] {
 }
 
 export default function ShopPage({ mode }: ShopPageProps) {
-  const { slug } = useParams();
+  const { pathname } = useLocation();
+  const { slug: slugParam, category: categoryParam } = useParams();
+  const slug = slugParam ?? categoryParam;
   const [searchParams, setSearchParams] = useSearchParams();
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
-    setIsLoading(true);
-    setLoadError(null);
-    const timer = window.setTimeout(() => {
-      setIsLoading(false);
-    }, 120);
-    return () => window.clearTimeout(timer);
-  }, [mode, slug]);
+  const catalogProducts = useCatalogStore((s) => s.products);
+  const catalogLoading = useCatalogStore((s) => s.isLoading);
+  const catalogError = useCatalogStore((s) => s.error);
+  const fetchCatalog = useCatalogStore((s) => s.fetchCatalog);
+
+  const isLoading = catalogLoading && catalogProducts.length === 0;
+  const loadError = catalogProducts.length === 0 ? catalogError : null;
 
   const categoryInfo =
     mode === 'category' && slug ? catalogService.getCategoryBySlug(slug) : undefined;
@@ -60,22 +60,29 @@ export default function ShopPage({ mode }: ShopPageProps) {
   const query = searchParams.get('q') ?? '';
   const sort = (searchParams.get('sort') as SortOption) || 'featured';
 
-  const filters: ActiveFiltersState = {
-    categories:
-      mode === 'category' && categoryInfo
-        ? [categoryInfo.slug]
-        : (parseListParam(searchParams.get('category')) as CategorySlug[]),
-    collections:
-      mode === 'collection' && collectionInfo
-        ? [collectionInfo.slug]
-        : parseListParam(searchParams.get('collection')),
-    priceRange: searchParams.get('price') ?? '',
-    sizes: parseListParam(searchParams.get('size')) as ProductSize[],
-    colors: parseListParam(searchParams.get('color')),
-    fabrics: parseListParam(searchParams.get('fabric')),
-    occasions: parseListParam(searchParams.get('occasion')) as OccasionType[],
-    inStockOnly: searchParams.get('inStock') === 'true',
-  };
+  const filters: ActiveFiltersState = useMemo(
+    () => ({
+      categories:
+        mode === 'category' && slug
+          ? ([categoryInfo?.slug ?? slug] as CategorySlug[])
+          : (parseListParam(searchParams.get('category')) as CategorySlug[]),
+      collections:
+        mode === 'collection' && slug
+          ? [collectionInfo?.slug ?? slug]
+          : parseListParam(searchParams.get('collection')),
+      minPrice: searchParams.get('minPrice') ? Number(searchParams.get('minPrice')) : undefined,
+      maxPrice: searchParams.get('maxPrice') ? Number(searchParams.get('maxPrice')) : undefined,
+      sizes: parseListParam(searchParams.get('size')) as ProductSize[],
+      colors: parseListParam(searchParams.get('color')),
+      fabrics: parseListParam(searchParams.get('fabric')),
+      occasions: parseListParam(searchParams.get('occasion')) as OccasionType[],
+      availability: (searchParams.get('inStock') === 'true' ? 'in-stock' : 'all') as
+        | 'all'
+        | 'in-stock'
+        | 'out-of-stock',
+    }),
+    [mode, slug, categoryInfo?.slug, collectionInfo?.slug, searchParams]
+  );
 
   const updateParam = (key: string, value: string | string[] | boolean | null) => {
     const next = new URLSearchParams(searchParams);
@@ -109,28 +116,27 @@ export default function ShopPage({ mode }: ShopPageProps) {
     setSearchParams(next, { replace: true });
   };
 
-  const selectedPriceObj = PRICE_RANGES.find((r) => r.id === filters.priceRange);
-
   const products = useMemo(() => {
+    if (catalogProducts.length === 0) return [];
     try {
       return catalogService.filterProducts({
         query,
         categories: filters.categories,
         collections: filters.collections,
-        minPrice: selectedPriceObj?.min,
-        maxPrice: selectedPriceObj?.max,
+        minPrice: filters.minPrice,
+        maxPrice: filters.maxPrice,
         sizes: filters.sizes,
         colors: filters.colors,
         fabrics: filters.fabrics,
         occasions: filters.occasions,
-        inStockOnly: filters.inStockOnly,
+        inStockOnly: filters.availability === 'in-stock',
         newArrivalsOnly: mode === 'new-arrivals',
         sort,
       });
     } catch {
       return [];
     }
-  }, [filters, mode, query, selectedPriceObj, sort]);
+  }, [catalogProducts, filters, mode, query, sort]);
 
   // Build active filter chips for display
   const activeChips: { label: string; onRemove: () => void }[] = [];
@@ -158,10 +164,13 @@ export default function ShopPage({ mode }: ShopPageProps) {
       });
     });
   }
-  if (selectedPriceObj) {
+  if (filters.minPrice !== undefined || filters.maxPrice !== undefined) {
     activeChips.push({
-      label: selectedPriceObj.label,
-      onRemove: () => updateParam('price', null),
+      label: `₹${filters.minPrice ?? 0} – ₹${filters.maxPrice ?? '∞'}`,
+      onRemove: () => {
+        updateParam('minPrice', null);
+        updateParam('maxPrice', null);
+      },
     });
   }
   filters.sizes.forEach((s) =>
@@ -188,7 +197,7 @@ export default function ShopPage({ mode }: ShopPageProps) {
       onRemove: () => toggleArrayParam('occasion', filters.occasions, o),
     })
   );
-  if (filters.inStockOnly) {
+  if (filters.availability === 'in-stock') {
     activeChips.push({
       label: 'In Stock Only',
       onRemove: () => updateParam('inStock', false),
@@ -226,18 +235,32 @@ export default function ShopPage({ mode }: ShopPageProps) {
     breadcrumbItems = [{ label: 'Search' }];
   }
 
+  useEffect(() => {
+    applySeoMeta({
+      title: `${pageTitle} | Smart Fashion Stores`,
+      description: pageDescription,
+      pathname,
+      noindex: mode === 'search',
+    });
+  }, [pageTitle, pageDescription, pathname, mode]);
+
   const filterProps = {
     filters,
+    activeCount: activeChips.length,
     hideCategoryFilter: mode === 'category',
     hideCollectionFilter: mode === 'collection',
     onToggleCategory: (c: CategorySlug) => toggleArrayParam('category', filters.categories, c),
     onToggleCollection: (c: string) => toggleArrayParam('collection', filters.collections, c),
-    onSelectPriceRange: (r: string) => updateParam('price', r || null),
+    onChangePriceBounds: (min?: number, max?: number) => {
+      updateParam('minPrice', min !== undefined ? String(min) : null);
+      updateParam('maxPrice', max !== undefined ? String(max) : null);
+    },
     onToggleSize: (s: ProductSize) => toggleArrayParam('size', filters.sizes, s),
     onToggleColor: (c: string) => toggleArrayParam('color', filters.colors, c),
     onToggleFabric: (f: string) => toggleArrayParam('fabric', filters.fabrics, f),
     onToggleOccasion: (o: OccasionType) => toggleArrayParam('occasion', filters.occasions, o),
-    onToggleInStock: () => updateParam('inStock', !filters.inStockOnly),
+    onChangeAvailability: (avail: 'all' | 'in-stock' | 'out-of-stock') =>
+      updateParam('inStock', avail === 'in-stock' ? 'true' : null),
     onClearAll: clearAllFilters,
   };
 
@@ -249,10 +272,10 @@ export default function ShopPage({ mode }: ShopPageProps) {
         {/* Page Header + Inline Search */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-border">
           <div className="max-w-2xl">
-            <h1 className="font-serif text-[30px] sm:text-[38px] lg:text-[44px] font-medium leading-[1.1] text-ink">
+            <h1 className="typo-heading text-[30px] sm:text-[38px] lg:text-[44px] text-ink">
               {pageTitle}
             </h1>
-            <p className="mt-2 font-sans text-sm sm:text-[15px] text-ink-secondary">
+            <p className="mt-2 typo-body text-sm sm:text-[15px] text-ink-secondary">
               {pageDescription}
             </p>
           </div>
@@ -375,10 +398,15 @@ export default function ShopPage({ mode }: ShopPageProps) {
 
             {/* Loading / Error / Empty / Results States */}
             {loadError ? (
-              <div className="bg-white border border-border rounded-[4px] p-10 text-center">
-                <AlertCircle className="w-8 h-8 text-red-700 mx-auto mb-3" />
-                <h2 className="font-serif text-2xl text-ink">Unable to load products</h2>
-                <p className="mt-1 font-sans text-sm text-ink-secondary">{loadError}</p>
+              <div className="bg-white border border-border rounded-[4px] p-10 text-center space-y-4">
+                <AlertCircle className="w-8 h-8 text-red-700 mx-auto" />
+                <div>
+                  <h2 className="font-serif text-2xl text-ink">Unable to load products</h2>
+                  <p className="mt-1 font-sans text-sm text-ink-secondary">{loadError}</p>
+                </div>
+                <Button type="button" variant="outline" onClick={() => void fetchCatalog(true)}>
+                  Retry
+                </Button>
               </div>
             ) : isLoading ? (
               <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">

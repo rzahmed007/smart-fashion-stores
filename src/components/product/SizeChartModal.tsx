@@ -28,8 +28,8 @@ export function SizeChartModal({ open, onOpenChange }: SizeChartModalProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px]" />
-        <Dialog.Content className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[94%] max-w-2xl max-h-[88vh] overflow-y-auto bg-ivory border border-border rounded-[6px] p-5 sm:p-7 shadow-xl focus:outline-none">
+        <Dialog.Overlay className="fixed inset-0 z-[70] bg-ink/45 backdrop-blur-[2px]" />
+        <Dialog.Content className="fixed z-[70] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[94%] max-w-2xl max-h-[88vh] overflow-y-auto bg-ivory border border-border rounded-[6px] p-5 sm:p-7 shadow-xl focus:outline-none">
           <div className="flex items-start justify-between gap-4 pb-4 border-b border-border">
             <div>
               <Dialog.Title className="font-serif text-2xl sm:text-3xl font-medium text-ink flex items-center gap-2">

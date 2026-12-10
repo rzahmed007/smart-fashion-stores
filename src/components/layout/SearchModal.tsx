@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Search, X, ArrowRight } from 'lucide-react';
 import { useUIStore } from '@/store/useUIStore';
-import { catalogService } from '@/services/catalogService';
+import { useCatalogStore } from '@/store/useCatalogStore';
 import { formatPrice } from '@/utils/format';
 
 const QUICK_SEARCH_TERMS = [
@@ -17,10 +17,10 @@ const QUICK_SEARCH_TERMS = [
 
 export function SearchModal() {
   const navigate = useNavigate();
-  const { isSearchOpen, closeSearch } = useUIStore();
+  const { isSearchOpen, closeSearch, openQuickShop } = useUIStore();
   const [query, setQuery] = useState('');
 
-  const allProducts = useMemo(() => catalogService.getAllProducts(), []);
+  const allProducts = useCatalogStore((s) => s.products);
 
   const matches = useMemo(() => {
     const trimmed = query.trim().toLowerCase();
@@ -115,13 +115,16 @@ export function SearchModal() {
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
                   {matches.map((product) => (
-                    <Link
+                    <button
                       key={product.id}
-                      to={`/product/${product.slug}`}
-                      onClick={closeSearch}
-                      className="group flex flex-col bg-white border border-border rounded-[4px] overflow-hidden hover:border-brand-green transition-colors"
+                      type="button"
+                      onClick={() => {
+                        closeSearch();
+                        openQuickShop(product);
+                      }}
+                      className="group flex flex-col text-left bg-white border border-border rounded-[4px] overflow-hidden hover:border-brand-green transition-colors"
                     >
-                      <div className="aspect-[3/4] overflow-hidden bg-[#F1EFE4]">
+                      <div className="w-full aspect-[3/4] overflow-hidden bg-[#F1EFE4]">
                         <img
                           src={product.images[0]}
                           alt={product.name}
@@ -136,7 +139,7 @@ export function SearchModal() {
                           {formatPrice(product.price)}
                         </p>
                       </div>
-                    </Link>
+                    </button>
                   ))}
                 </div>
               )}

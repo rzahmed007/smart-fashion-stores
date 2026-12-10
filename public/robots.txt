@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+
+Disallow: /cart
+Disallow: /checkout
+Disallow: /order-success
+Disallow: /account
+Disallow: /orders
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+
+Sitemap: https://smartfashionstores.in/sitemap.xml

@@ -1,0 +1,159 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  mapWCProductToProduct,
+  parseMinorUnitPrice,
+  stripHtml,
+} from './woocommerceMapper.ts';
+import type { WCStoreProduct } from '../types/woocommerce.ts';
+
+function makeBaseWCProduct(overrides: Partial<WCStoreProduct> = {}): WCStoreProduct {
+  return {
+    id: 157,
+    name: 'SENISA',
+    slug: 'senisa',
+    parent: 0,
+    type: 'simple',
+    variation: '',
+    permalink: 'https://s.smartfashionstores.in/product/senisa/',
+    sku: '',
+    short_description: '<p>Top &#8211; premium silk &amp; embroidery</p>',
+    description: '<p>Line 1<br />Line 2</p>',
+    on_sale: true,
+    prices: {
+      price: '229900',
+      regular_price: '239900',
+      sale_price: '229900',
+      price_range: null,
+      currency_code: 'INR',
+      currency_symbol: '₹',
+      currency_minor_unit: 2,
+      currency_decimal_separator: '.',
+      currency_thousand_separator: ',',
+      currency_prefix: '₹',
+      currency_suffix: '',
+    },
+    price_html: '',
+    average_rating: '0',
+    review_count: 0,
+    images: [
+      {
+        id: 1,
+        src: 'https://example.com/a.jpg',
+        thumbnail: '',
+        srcset: '',
+        sizes: '',
+        name: 'a',
+        alt: '',
+      },
+      {
+        id: 2,
+        src: 'https://example.com/a.jpg',
+        thumbnail: '',
+        srcset: '',
+        sizes: '',
+        name: 'a-dup',
+        alt: '',
+      },
+      {
+        id: 3,
+        src: 'https://example.com/b.jpg',
+        thumbnail: '',
+        srcset: '',
+        sizes: '',
+        name: 'b',
+        alt: '',
+      },
+    ],
+    categories: [{ id: 17, name: 'Salwar Suits', slug: 'salwar-suits', link: '' }],
+    tags: [],
+    attributes: [],
+    variations: [],
+    has_options: false,
+    is_purchasable: true,
+    is_in_stock: true,
+    is_on_backorder: false,
+    low_stock_remaining: null,
+    sold_individually: false,
+    add_to_cart: {
+      text: 'Add to cart',
+      description: '',
+      url: '',
+      minimum: 1,
+      maximum: 99,
+      multiple_of: 1,
+    },
+    ...overrides,
+  };
+}
+
+describe('parseMinorUnitPrice', () => {
+  it('converts minor units (2) for SENISA and MOX 01', () => {
+    assert.equal(parseMinorUnitPrice('229900', 2), 2299);
+    assert.equal(parseMinorUnitPrice('45000', 2), 450);
+  });
+
+  it('handles zero or invalid amounts safely', () => {
+    assert.equal(parseMinorUnitPrice('', 2), 0);
+    assert.equal(parseMinorUnitPrice(undefined, 2), 0);
+    assert.equal(parseMinorUnitPrice('abc', 2), 0);
+  });
+});
+
+describe('stripHtml', () => {
+  it('strips HTML tags and decodes entities', () => {
+    const clean = stripHtml('<p>Top &#8211; premium silk &amp; embroidery</p>');
+    assert.equal(clean, 'Top – premium silk & embroidery');
+  });
+});
+
+describe('mapWCProductToProduct', () => {
+  it('maps prices, deduplicates gallery images, and preserves stock status', () => {
+    const mapped = mapWCProductToProduct(makeBaseWCProduct());
+    assert.equal(mapped.id, '157');
+    assert.equal(mapped.price, 2299);
+    assert.equal(mapped.originalPrice, 2399);
+    assert.deepEqual(mapped.images, [
+      'https://example.com/a.jpg',
+      'https://example.com/b.jpg',
+    ]);
+    assert.equal(mapped.sizes.length, 1);
+    assert.equal(mapped.sizes[0].size, 'Free Size');
+    assert.equal(mapped.sizes[0].inStock, true);
+  });
+
+  it('marks out-of-stock products as inStock: false', () => {
+    const mapped = mapWCProductToProduct(
+      makeBaseWCProduct({ is_in_stock: false, low_stock_remaining: 0 })
+    );
+    assert.equal(mapped.sizes[0].inStock, false);
+    assert.equal(mapped.sizes[0].stockCount, 0);
+  });
+
+  it('handles missing images and missing size attributes safely', () => {
+    const mapped = mapWCProductToProduct(
+      makeBaseWCProduct({ images: [], attributes: [], variations: [] })
+    );
+    assert.ok(mapped.images.length >= 1);
+    assert.equal(mapped.sizes.length, 1);
+    assert.equal(mapped.sizes[0].size, 'Free Size');
+    assert.equal(mapped.sizes[0].inStock, true);
+  });
+
+  it('assigns transparent cutout railImage paths for live rail and fallback products', () => {
+    const senisa = mapWCProductToProduct(makeBaseWCProduct({ id: 157 }));
+    assert.equal(senisa.railImage, '/images/rail/wc-157-senisa.png');
+    assert.equal(senisa.colors[0].railImage, '/images/rail/wc-157-senisa.png');
+
+    const vs = mapWCProductToProduct(makeBaseWCProduct({ id: 86 }));
+    assert.equal(vs.railImage, '/images/rail/wc-86-vs12009.png');
+
+    const futureProduct = mapWCProductToProduct(
+      makeBaseWCProduct({
+        id: 9999,
+        categories: [{ id: 18, name: 'Kurtis', slug: 'kurtis', link: '' }],
+      })
+    );
+    assert.equal(futureProduct.railImage, '/images/rail/kurti-ivory-sage.png');
+  });
+});

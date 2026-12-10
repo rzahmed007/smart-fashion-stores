@@ -1,19 +1,17 @@
-export type ProductSize = 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL' | 'Free Size';
+export type ProductSize = 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL' | '3XL' | 'Free Size';
 
 export type OccasionType = 'Daily Wear' | 'Festive Wear' | 'Party Wear' | 'Wedding Wear';
 
-export type CategorySlug =
-  | 'salwar-suits'
-  | 'kurtis'
-  | 'ready-to-wear'
-  | 'unstitched'
-  | 'smart-collection'
-  | 'festive-wear';
+export type CategorySlug = string;
 
 export interface ColorVariant {
   name: string;
   hex: string;
   image?: string;
+  railImage?: string;
+  price?: number;
+  originalPrice?: number;
+  sizes?: SizeStock[];
 }
 
 export interface SizeStock {
@@ -35,6 +33,7 @@ export interface Product {
   price: number;
   originalPrice?: number;
   images: string[];
+  railImage?: string;
   colors: ColorVariant[];
   sizes: SizeStock[];
   fabric: string;
@@ -99,6 +98,7 @@ export interface Testimonial {
 export interface CartItem {
   id: string;
   productId: string;
+  sku?: string;
   slug: string;
   name: string;
   image: string;
@@ -139,8 +139,18 @@ export interface SavedAddress {
   isDefault: boolean;
 }
 
+export interface OrderAddressFields {
+  line1: string;
+  line2?: string;
+  city: string;
+  state: string;
+  pincode: string;
+  country?: string;
+}
+
 export interface OrderSummary {
   orderId: string;
+  orderKey?: string;
   createdAt: string;
   items: CartItem[];
   subtotal: number;
@@ -148,21 +158,21 @@ export interface OrderSummary {
   couponDiscount: number;
   couponCode?: string;
   shipping: number;
+  tax?: number;
   total: number;
-  paymentMethod: 'cod' | 'online-demo';
+  paymentMethod: 'cod' | 'sfs_razorpay' | 'razorpay' | 'sfs_phonepe' | 'phonepe';
+  paymentStatus?: 'paid' | 'cod' | 'pending';
+  transactionId?: string;
   deliveryOption: 'standard' | 'express';
+  shippingMethodLabel?: string;
   customer: {
     fullName: string;
     email: string;
     phone: string;
+    countryCode?: string;
   };
-  shippingAddress: {
-    line1: string;
-    line2?: string;
-    city: string;
-    state: string;
-    pincode: string;
-  };
+  shippingAddress: OrderAddressFields;
+  billingAddress?: OrderAddressFields;
   notes?: string;
   mode: 'cart' | 'buy-now';
   status: OrderStatus;

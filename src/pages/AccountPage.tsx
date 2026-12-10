@@ -1,496 +1,502 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import {
-  ArrowRight,
-  CheckCircle2,
-  Edit2,
-  Heart,
-  MapPin,
-  Package,
-  Plus,
-  Sparkles,
-  Trash2,
-  Truck,
-  User,
-} from 'lucide-react';
-import { useCustomerStore } from '@/store/useCustomerStore';
-import { useWishlistStore } from '@/store/useWishlistStore';
-import { catalogService } from '@/services/catalogService';
-import type { SavedAddress } from '@/types';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Check, KeyRound, MapPin, Package, ShieldCheck, User } from 'lucide-react';
+import { AccountLayout } from '@/components/account/AccountLayout';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
-import { AccountLayout } from '@/components/account/AccountLayout';
-import { AddressFormModal } from '@/components/account/AddressFormModal';
+import { useCustomerStore, type CustomerAddress } from '@/store/useCustomerStore';
 import { formatPrice } from '@/utils/format';
 
-export default function AccountPage() {
+export default function AccountPage({ defaultTab = 'overview' }: { defaultTab?: string } = {}) {
   const [searchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') || 'overview';
+  const activeTab = searchParams.get('tab') || defaultTab;
 
   const {
     isAuthenticated,
+    isBootstrapping,
+    isLoading,
+    error,
     profile,
-    addresses,
+    billingAddress,
+    shippingAddress,
     orders,
-    loginDemoSession,
     updateProfile,
-    addAddress,
-    updateAddress,
-    deleteAddress,
-    setDefaultAddress,
+    changePassword,
+    fetchAddresses,
+    saveAddress,
+    fetchOrders,
+    clearError,
   } = useCustomerStore();
-  const wishlistIds = useWishlistStore((s) => s.productIds);
 
-  const [editName, setEditName] = useState(profile.fullName);
-  const [editEmail, setEditEmail] = useState(profile.email);
-  const [editPhone, setEditPhone] = useState(profile.phone);
-  const [profileSaved, setProfileSaved] = useState(false);
-  const [profileError, setProfileError] = useState<string | null>(null);
+  const [fullName, setFullName] = useState(profile?.fullName ?? '');
+  const [phone, setPhone] = useState(profile?.phone ?? '');
+  const [profileMessage, setProfileMessage] = useState<string | null>(null);
 
-  const [addressModalOpen, setAddressModalOpen] = useState(false);
-  const [editingAddress, setEditingAddress] = useState<SavedAddress | null>(null);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+
+  const [addressType, setAddressType] = useState<'billing' | 'shipping'>('shipping');
+  const [addressForm, setAddressForm] = useState<CustomerAddress>(shippingAddress);
+  const [addressMessage, setAddressMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    setEditName(profile.fullName);
-    setEditEmail(profile.email);
-    setEditPhone(profile.phone);
+    if (!profile) return;
+    queueMicrotask(() => {
+      setFullName(profile.fullName);
+      setPhone(profile.phone);
+    });
   }, [profile]);
 
-  if (!isAuthenticated) {
+  useEffect(() => {
+    if (isAuthenticated) {
+      void fetchOrders(1, 5);
+      void fetchAddresses();
+    }
+  }, [isAuthenticated, fetchOrders, fetchAddresses]);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      setAddressForm(addressType === 'billing' ? billingAddress : shippingAddress);
+    });
+  }, [addressType, billingAddress, shippingAddress]);
+
+  if (isBootstrapping) {
     return (
       <section className="py-12 sm:py-16 bg-ivory min-h-[75vh]">
-        <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
-          <Breadcrumb items={[{ label: 'My Account' }]} />
-
-          <div className="mx-auto max-w-xl bg-white border border-border rounded-[6px] p-7 sm:p-10 text-center space-y-5">
-            <div className="h-14 w-14 mx-auto rounded-full bg-ivory border border-border flex items-center justify-center text-brand-green">
-              <User className="w-6 h-6" strokeWidth={1.5} />
-            </div>
-            <div>
-              <p className="font-sans text-xs uppercase tracking-[0.2em] text-brand-secondary">
-                Customer Portal · Client Demo
-              </p>
-              <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-medium text-ink">
-                Sign In to Your Account
-              </h1>
-              <p className="mt-2 font-sans text-sm text-ink-secondary">
-                Preview the customer account experience with instant Demo Login, or sign in via the
-                customer login page.
-              </p>
-            </div>
-
-            <div className="flex flex-col sm:flex-row justify-center gap-3 pt-2">
-              <Button
-                type="button"
-                variant="primary"
-                size="lg"
-                onClick={() => loginDemoSession(undefined, true)}
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Demo Login</span>
-              </Button>
-              <Button asChild variant="outline" size="lg">
-                <Link to="/login">Go to Sign In Page</Link>
-              </Button>
-            </div>
-          </div>
+        <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8 text-center">
+          <p className="font-sans text-sm text-ink-secondary">Loading your account...</p>
         </div>
       </section>
     );
   }
 
-  const savedProducts = catalogService.getProductsByIds(wishlistIds).slice(0, 3);
-  const recentOrders = orders.slice(0, 2);
+  if (!isAuthenticated) {
+    return <Navigate to="/login" state={{ from: '/account' }} replace />;
+  }
 
-  const handleProfileSave = (e: FormEvent) => {
+  const handleProfileSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (editName.trim().length < 2) {
-      setProfileError('Please enter your full name.');
+    clearError();
+    setProfileMessage(null);
+    try {
+      await updateProfile({ fullName: fullName.trim(), phone: phone.trim() });
+      setProfileMessage('Profile details updated.');
+    } catch {
+      // handled by store
+    }
+  };
+
+  const handlePasswordSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setPasswordError(null);
+    setPasswordMessage(null);
+
+    if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      setPasswordError('New password must be at least 8 characters with letters and numbers.');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editEmail.trim())) {
-      setProfileError('Please enter a valid email address.');
+    if (newPassword !== confirmPassword) {
+      setPasswordError('New passwords do not match.');
       return;
     }
-    if (editPhone.replace(/\D/g, '').length !== 10) {
-      setProfileError('Please enter a valid 10-digit mobile number.');
-      return;
+
+    try {
+      await changePassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordMessage('Password updated successfully.');
+    } catch (err) {
+      setPasswordError(err instanceof Error ? err.message : 'Unable to change password.');
     }
-    setProfileError(null);
-    updateProfile({
-      fullName: editName.trim(),
-      email: editEmail.trim(),
-      phone: editPhone.replace(/\D/g, ''),
-    });
-    setProfileSaved(true);
-    window.setTimeout(() => setProfileSaved(false), 3000);
+  };
+
+  const handleAddressSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    clearError();
+    setAddressMessage(null);
+    try {
+      await saveAddress(addressType, addressForm);
+      setAddressMessage(
+        `${addressType === 'billing' ? 'Billing' : 'Shipping'} address saved to your account.`
+      );
+    } catch {
+      // handled by store
+    }
   };
 
   return (
-    <section className="py-8 sm:py-12 bg-ivory min-h-[75vh]">
+    <section className="py-10 sm:py-14 bg-ivory min-h-[75vh]">
       <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
         <Breadcrumb items={[{ label: 'My Account' }]} />
 
         <AccountLayout>
-          {/* OVERVIEW VIEW */}
-          {activeTab === 'overview' && (
+          {activeTab === 'profile' && (
             <div className="space-y-6">
-              <div className="bg-white border border-border rounded-[4px] p-6">
-                <p className="font-sans text-xs uppercase tracking-[0.18em] text-brand-secondary">
-                  Account Overview · Demo Session
-                </p>
-                <h1 className="mt-1.5 font-serif text-3xl sm:text-4xl font-medium text-ink">
-                  Namaste, {profile.fullName}
-                </h1>
-                <p className="mt-1.5 font-sans text-sm text-ink-secondary">
-                  Manage your demo profile, inspect simulated order history, and access your saved
-                  wardrobe shortlist.
-                </p>
-
-                {/* Account Shortcuts */}
-                <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <Link
-                    to="/orders"
-                    className="p-4 rounded-[4px] border border-border bg-ivory/50 hover:border-brand-green transition-colors"
-                  >
-                    <Package className="w-5 h-5 text-brand-green mb-2" />
-                    <p className="font-sans text-sm font-medium text-ink">My Orders</p>
-                    <p className="font-sans text-xs text-ink-secondary">{orders.length} records</p>
-                  </Link>
-                  <Link
-                    to="/account?tab=addresses"
-                    className="p-4 rounded-[4px] border border-border bg-ivory/50 hover:border-brand-green transition-colors"
-                  >
-                    <MapPin className="w-5 h-5 text-brand-green mb-2" />
-                    <p className="font-sans text-sm font-medium text-ink">Addresses</p>
+              <div className="bg-white border border-border rounded-[6px] p-6 sm:p-8 space-y-5">
+                <div className="flex items-center gap-3 border-b border-border pb-4">
+                  <User className="w-5 h-5 text-brand-green" />
+                  <div>
+                    <h1 className="font-serif text-2xl font-medium text-ink">My Profile</h1>
                     <p className="font-sans text-xs text-ink-secondary">
-                      {addresses.length} saved
+                      Update your personal details linked to your WooCommerce account.
                     </p>
-                  </Link>
-                  <Link
-                    to="/wishlist"
-                    className="p-4 rounded-[4px] border border-border bg-ivory/50 hover:border-brand-green transition-colors"
-                  >
-                    <Heart className="w-5 h-5 text-brand-green mb-2" />
-                    <p className="font-sans text-sm font-medium text-ink">Wishlist</p>
-                    <p className="font-sans text-xs text-ink-secondary">
-                      {wishlistIds.length} saved
-                    </p>
-                  </Link>
-                  <Link
-                    to="/track-order"
-                    className="p-4 rounded-[4px] border border-border bg-ivory/50 hover:border-brand-green transition-colors"
-                  >
-                    <Truck className="w-5 h-5 text-brand-green mb-2" />
-                    <p className="font-sans text-sm font-medium text-ink">Track Order</p>
-                    <p className="font-sans text-xs text-ink-secondary">Simulated timeline</p>
-                  </Link>
-                </div>
-              </div>
-
-              {/* Recent Orders */}
-              <div className="bg-white border border-border rounded-[4px] p-6">
-                <div className="flex items-center justify-between pb-3 border-b border-border">
-                  <h2 className="font-serif text-2xl font-medium text-ink">Recent Orders</h2>
-                  <Link
-                    to="/orders"
-                    className="inline-flex items-center gap-1 font-sans text-xs font-medium text-brand-green hover:underline"
-                  >
-                    <span>View All Orders</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-
-                <div className="mt-4 space-y-3">
-                  {recentOrders.map((order) => (
-                    <div
-                      key={order.orderId}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-[4px] border border-border bg-ivory/40"
-                    >
-                      <div>
-                        <p className="font-sans text-sm font-semibold text-ink">
-                          {order.orderId}{' '}
-                          <span className="ml-2 px-2 py-0.5 rounded-[2px] bg-white border border-border text-[11px] font-medium text-brand-green">
-                            {order.status}
-                          </span>
-                        </p>
-                        <p className="mt-1 font-sans text-xs text-ink-secondary">
-                          {order.items[0]?.name}
-                          {order.items.length > 1 ? ` + ${order.items.length - 1} more` : ''} ·{' '}
-                          {formatPrice(order.total)}
-                        </p>
-                      </div>
-                      <div className="flex gap-2">
-                        <Button asChild variant="outline" size="sm">
-                          <Link to={`/orders/${order.orderId}`}>View Details</Link>
-                        </Button>
-                        <Button asChild variant="primary" size="sm">
-                          <Link to={`/track-order?orderId=${order.orderId}`}>Track</Link>
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Saved Products + Quick Shopping Links */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="bg-white border border-border rounded-[4px] p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <h2 className="font-serif text-2xl font-medium text-ink">Saved Shortlist</h2>
-                    <Link to="/wishlist" className="font-sans text-xs text-brand-green hover:underline">
-                      Open Wishlist
-                    </Link>
                   </div>
-                  {savedProducts.length === 0 ? (
-                    <p className="font-sans text-sm text-ink-secondary">
-                      No pieces saved yet. Explore New Arrivals to build your wishlist.
-                    </p>
-                  ) : (
-                    <ul className="space-y-3">
-                      {savedProducts.map((p) => (
-                        <li key={p.id}>
-                          <Link
-                            to={`/product/${p.slug}`}
-                            className="flex items-center gap-3 hover:bg-ivory/60 p-1.5 rounded-[4px] transition-colors"
-                          >
-                            <img
-                              src={p.images[0]}
-                              alt={p.name}
-                              className="w-12 aspect-[3/4] object-cover object-top rounded-[4px] border border-border"
-                            />
-                            <div className="min-w-0">
-                              <p className="font-serif text-base font-medium text-ink truncate">
-                                {p.name}
-                              </p>
-                              <p className="font-sans text-xs text-brand-green font-semibold">
-                                {formatPrice(p.price)}
-                              </p>
-                            </div>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
                 </div>
 
-                <div className="bg-white border border-border rounded-[4px] p-6">
-                  <h2 className="font-serif text-2xl font-medium text-ink mb-4">
-                    Quick Shopping Links
-                  </h2>
-                  <ul className="divide-y divide-border font-sans text-sm">
-                    {[
-                      { label: 'Explore New Arrivals', to: '/new-arrivals' },
-                      { label: 'Heritage Salwar Suits', to: '/category/salwar-suits' },
-                      { label: 'Smart Collection Workwear', to: '/category/smart-collection' },
-                      { label: 'Festive & Wedding Wear', to: '/category/festive-wear' },
-                    ].map((link) => (
-                      <li key={link.to}>
-                        <Link
-                          to={link.to}
-                          className="py-3 flex items-center justify-between text-ink hover:text-brand-green"
-                        >
-                          <span>{link.label}</span>
-                          <ArrowRight className="w-4 h-4 text-brand-green" />
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
+                {error && (
+                  <div className="p-3 rounded-[4px] bg-red-50 border border-red-200 text-xs font-sans text-red-700">
+                    {error}
+                  </div>
+                )}
+
+                {profileMessage && (
+                  <div className="p-3 rounded-[4px] bg-emerald-50 border border-emerald-200 text-xs font-sans text-emerald-800 flex items-center gap-2">
+                    <Check className="w-4 h-4" />
+                    <span>{profileMessage}</span>
+                  </div>
+                )}
+
+                <form onSubmit={handleProfileSubmit} className="space-y-4 max-w-lg">
+                  <div>
+                    <label className="block font-sans text-xs font-medium text-ink mb-1.5">
+                      Full Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-white font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-sans text-xs font-medium text-ink mb-1.5">
+                      Email Address
+                    </label>
+                    <input
+                      type="email"
+                      disabled
+                      value={profile?.email ?? ''}
+                      className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-ivory font-sans text-sm text-ink-secondary"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-sans text-xs font-medium text-ink mb-1.5">
+                      Mobile Number
+                    </label>
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-white font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
+                    />
+                  </div>
+
+                  <Button type="submit" variant="primary" disabled={isLoading}>
+                    {isLoading ? 'Saving...' : 'Save Profile'}
+                  </Button>
+                </form>
+              </div>
+
+              <div className="bg-white border border-border rounded-[6px] p-6 sm:p-8 space-y-5">
+                <div className="flex items-center gap-3 border-b border-border pb-4">
+                  <KeyRound className="w-5 h-5 text-brand-green" />
+                  <div>
+                    <h2 className="font-serif text-xl font-medium text-ink">Change Password</h2>
+                    <p className="font-sans text-xs text-ink-secondary">
+                      Use at least 8 characters with letters and numbers.
+                    </p>
+                  </div>
                 </div>
+
+                {passwordError && (
+                  <div className="p-3 rounded-[4px] bg-red-50 border border-red-200 text-xs font-sans text-red-700">
+                    {passwordError}
+                  </div>
+                )}
+
+                {passwordMessage && (
+                  <div className="p-3 rounded-[4px] bg-emerald-50 border border-emerald-200 text-xs font-sans text-emerald-800 flex items-center gap-2">
+                    <Check className="w-4 h-4" />
+                    <span>{passwordMessage}</span>
+                  </div>
+                )}
+
+                <form onSubmit={handlePasswordSubmit} className="space-y-4 max-w-lg">
+                  <div>
+                    <label className="block font-sans text-xs font-medium text-ink mb-1.5">
+                      Current Password
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-white font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-sans text-xs font-medium text-ink mb-1.5">
+                      New Password
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-white font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-sans text-xs font-medium text-ink mb-1.5">
+                      Confirm New Password
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-white font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
+                    />
+                  </div>
+                  <Button type="submit" variant="outline" disabled={isLoading}>
+                    {isLoading ? 'Updating...' : 'Update Password'}
+                  </Button>
+                </form>
               </div>
             </div>
           )}
 
-          {/* PROFILE VIEW */}
-          {activeTab === 'profile' && (
-            <div className="bg-white border border-border rounded-[4px] p-6 sm:p-8 max-w-2xl space-y-5">
-              <div>
-                <h1 className="font-serif text-3xl font-medium text-ink">My Profile</h1>
-                <p className="mt-1 font-sans text-sm text-ink-secondary">
-                  Fictional demonstration profile stored locally in your browser.
-                </p>
+          {activeTab === 'addresses' && (
+            <div className="bg-white border border-border rounded-[6px] p-6 sm:p-8 space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+                <div className="flex items-center gap-3">
+                  <MapPin className="w-5 h-5 text-brand-green" />
+                  <div>
+                    <h1 className="font-serif text-2xl font-medium text-ink">Saved Addresses</h1>
+                    <p className="font-sans text-xs text-ink-secondary">
+                      Manage your WooCommerce billing and shipping addresses.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAddressType('shipping')}
+                    className={`px-3 py-1.5 rounded-[4px] font-sans text-xs border ${
+                      addressType === 'shipping'
+                        ? 'bg-brand-green text-white border-brand-green'
+                        : 'bg-white text-ink border-border'
+                    }`}
+                  >
+                    Shipping Address
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAddressType('billing')}
+                    className={`px-3 py-1.5 rounded-[4px] font-sans text-xs border ${
+                      addressType === 'billing'
+                        ? 'bg-brand-green text-white border-brand-green'
+                        : 'bg-white text-ink border-border'
+                    }`}
+                  >
+                    Billing Address
+                  </button>
+                </div>
               </div>
 
-              <form onSubmit={handleProfileSave} className="space-y-4">
+              {error && (
+                <div className="p-3 rounded-[4px] bg-red-50 border border-red-200 text-xs font-sans text-red-700">
+                  {error}
+                </div>
+              )}
+
+              {addressMessage && (
+                <div className="p-3 rounded-[4px] bg-emerald-50 border border-emerald-200 text-xs font-sans text-emerald-800 flex items-center gap-2">
+                  <Check className="w-4 h-4" />
+                  <span>{addressMessage}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleAddressSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="prof-name" className="block font-sans text-xs font-medium text-ink mb-1.5">
-                    Customer Name
+                  <label className="block font-sans text-xs font-medium text-ink mb-1.5">
+                    First Name
                   </label>
                   <input
-                    id="prof-name"
                     type="text"
-                    value={editName}
-                    onChange={(e) => setEditName(e.target.value)}
-                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm"
+                    required
+                    value={addressForm.first_name}
+                    onChange={(e) => setAddressForm({ ...addressForm, first_name: e.target.value })}
+                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-white font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
                   />
                 </div>
-
                 <div>
-                  <label htmlFor="prof-email" className="block font-sans text-xs font-medium text-ink mb-1.5">
-                    Email Address
+                  <label className="block font-sans text-xs font-medium text-ink mb-1.5">
+                    Last Name
                   </label>
                   <input
-                    id="prof-email"
-                    type="email"
-                    value={editEmail}
-                    onChange={(e) => setEditEmail(e.target.value)}
-                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm"
+                    type="text"
+                    value={addressForm.last_name}
+                    onChange={(e) => setAddressForm({ ...addressForm, last_name: e.target.value })}
+                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-white font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
                   />
                 </div>
-
-                <div>
-                  <label htmlFor="prof-phone" className="block font-sans text-xs font-medium text-ink mb-1.5">
-                    Mobile Number
+                <div className="sm:col-span-2">
+                  <label className="block font-sans text-xs font-medium text-ink mb-1.5">
+                    Address Line 1
                   </label>
                   <input
-                    id="prof-phone"
+                    type="text"
+                    required
+                    value={addressForm.address_1}
+                    onChange={(e) => setAddressForm({ ...addressForm, address_1: e.target.value })}
+                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-white font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-sans text-xs font-medium text-ink mb-1.5">
+                    Address Line 2 (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={addressForm.address_2}
+                    onChange={(e) => setAddressForm({ ...addressForm, address_2: e.target.value })}
+                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-white font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
+                  />
+                </div>
+                <div>
+                  <label className="block font-sans text-xs font-medium text-ink mb-1.5">City</label>
+                  <input
+                    type="text"
+                    required
+                    value={addressForm.city}
+                    onChange={(e) => setAddressForm({ ...addressForm, city: e.target.value })}
+                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-white font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
+                  />
+                </div>
+                <div>
+                  <label className="block font-sans text-xs font-medium text-ink mb-1.5">
+                    State
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={addressForm.state}
+                    onChange={(e) => setAddressForm({ ...addressForm, state: e.target.value })}
+                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-white font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
+                  />
+                </div>
+                <div>
+                  <label className="block font-sans text-xs font-medium text-ink mb-1.5">
+                    PIN Code
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={addressForm.postcode}
+                    onChange={(e) => setAddressForm({ ...addressForm, postcode: e.target.value })}
+                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-white font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
+                  />
+                </div>
+                <div>
+                  <label className="block font-sans text-xs font-medium text-ink mb-1.5">
+                    Phone
+                  </label>
+                  <input
                     type="tel"
-                    maxLength={10}
-                    value={editPhone}
-                    onChange={(e) => setEditPhone(e.target.value.replace(/\D/g, ''))}
-                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-ivory/30 font-sans text-sm"
+                    value={addressForm.phone}
+                    onChange={(e) => setAddressForm({ ...addressForm, phone: e.target.value })}
+                    className="w-full h-11 px-3.5 rounded-[4px] border border-border bg-white font-sans text-sm text-ink focus:outline-none focus:border-brand-green"
                   />
                 </div>
-
-                {profileError && (
-                  <p className="font-sans text-xs text-red-700" role="alert">
-                    {profileError}
-                  </p>
-                )}
-
-                {profileSaved && (
-                  <div
-                    role="status"
-                    className="flex items-center gap-2 rounded-[4px] border border-brand-secondary/40 bg-ivory px-3.5 py-2.5 font-sans text-xs text-brand-green"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>Demo profile details updated locally.</span>
-                  </div>
-                )}
-
-                <Button type="submit" variant="primary" size="lg">
-                  Save Profile Changes
-                </Button>
+                <div className="sm:col-span-2 pt-2">
+                  <Button type="submit" variant="primary" disabled={isLoading}>
+                    {isLoading
+                      ? 'Saving Address...'
+                      : `Save ${addressType === 'billing' ? 'Billing' : 'Shipping'} Address`}
+                  </Button>
+                </div>
               </form>
             </div>
           )}
 
-          {/* SAVED ADDRESSES VIEW */}
-          {activeTab === 'addresses' && (
-            <div className="space-y-5">
-              <div className="bg-white border border-border rounded-[4px] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h1 className="font-serif text-3xl font-medium text-ink">Saved Addresses</h1>
-                  <p className="mt-1 font-sans text-sm text-ink-secondary">
-                    Manage demo delivery destinations for faster demonstration checkout.
-                  </p>
+          {activeTab === 'overview' && (
+            <div className="space-y-6">
+              <div className="bg-white border border-border rounded-[6px] p-6 sm:p-8 space-y-4">
+                <div className="inline-flex items-center gap-2 text-xs font-sans text-brand-green">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Verified Customer Account</span>
                 </div>
-                <Button
-                  type="button"
-                  variant="primary"
-                  onClick={() => {
-                    setEditingAddress(null);
-                    setAddressModalOpen(true);
-                  }}
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Add Address</span>
-                </Button>
+                <h1 className="font-serif text-3xl font-medium text-ink">
+                  Welcome back, {profile?.fullName}
+                </h1>
+                <p className="font-sans text-sm text-ink-secondary">
+                  Manage your profile, saved billing and shipping addresses, and track your
+                  WooCommerce orders.
+                </p>
+                <div className="flex flex-wrap gap-3 pt-2">
+                  <Button asChild variant="primary">
+                    <Link to="/orders">View My Orders</Link>
+                  </Button>
+                  <Button asChild variant="outline">
+                    <Link to="/account?tab=addresses">Manage Addresses</Link>
+                  </Button>
+                </div>
               </div>
 
-              {addresses.length === 0 ? (
-                <div className="bg-white border border-border rounded-[4px] p-10 text-center">
-                  <p className="font-serif text-2xl text-ink">No saved addresses</p>
-                  <p className="mt-1 font-sans text-sm text-ink-secondary">
-                    Add a demo delivery address to see it listed here.
+              <div className="bg-white border border-border rounded-[6px] p-6 sm:p-8 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Package className="w-5 h-5 text-brand-green" />
+                    <h2 className="font-serif text-xl font-medium text-ink">Recent Orders</h2>
+                  </div>
+                  <Link to="/orders" className="font-sans text-xs text-brand-green hover:underline">
+                    View all
+                  </Link>
+                </div>
+
+                {orders.length === 0 ? (
+                  <p className="font-sans text-sm text-ink-secondary">
+                    You have not placed any orders yet.
                   </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {addresses.map((addr) => (
-                    <article
-                      key={addr.id}
-                      className="bg-white border border-border rounded-[4px] p-5 flex flex-col justify-between gap-4"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2 mb-2">
-                          <span className="px-2.5 py-0.5 rounded-[4px] bg-ivory border border-border font-sans text-[11px] font-medium uppercase tracking-wider text-ink">
-                            {addr.label}
-                          </span>
-                          {addr.isDefault && (
-                            <span className="font-sans text-[11px] font-semibold text-brand-green">
-                              Default Address
-                            </span>
-                          )}
+                ) : (
+                  <div className="divide-y divide-border">
+                    {orders.slice(0, 3).map((order) => (
+                      <div
+                        key={order.orderId}
+                        className="py-3 flex flex-wrap items-center justify-between gap-3"
+                      >
+                        <div>
+                          <p className="font-sans text-sm font-medium text-ink">
+                            Order #{order.orderId}
+                          </p>
+                          <p className="font-sans text-xs text-ink-secondary">
+                            {new Date(order.createdAt).toLocaleDateString('en-IN')} · {order.status}
+                          </p>
                         </div>
-                        <p className="font-sans text-sm font-semibold text-ink">
-                          {addr.recipientName}
-                        </p>
-                        <p className="mt-1 font-sans text-xs text-ink-secondary leading-relaxed">
-                          {addr.line1}
-                          {addr.line2 ? `, ${addr.line2}` : ''}
-                          <br />
-                          {addr.city}, {addr.state} — {addr.pincode}
-                        </p>
-                        <p className="mt-1.5 font-sans text-xs text-ink-secondary">
-                          Phone: +91 {addr.phone}
-                        </p>
-                      </div>
-
-                      <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2">
-                        {!addr.isDefault ? (
-                          <button
-                            type="button"
-                            onClick={() => setDefaultAddress(addr.id)}
-                            className="font-sans text-xs font-medium text-brand-green hover:underline"
-                          >
-                            Set as Default
-                          </button>
-                        ) : (
-                          <span className="font-sans text-xs text-ink-secondary">
-                            Selected for delivery
+                        <div className="flex items-center gap-4">
+                          <span className="font-sans text-sm font-medium text-ink">
+                            {formatPrice(order.total)}
                           </span>
-                        )}
-
-                        <div className="flex items-center gap-3">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingAddress(addr);
-                              setAddressModalOpen(true);
-                            }}
-                            className="inline-flex items-center gap-1 font-sans text-xs text-ink hover:text-brand-green"
+                          <Link
+                            to={`/orders/${order.orderId}`}
+                            className="font-sans text-xs text-brand-green hover:underline"
                           >
-                            <Edit2 className="w-3.5 h-3.5" />
-                            <span>Edit</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteAddress(addr.id)}
-                            className="inline-flex items-center gap-1 font-sans text-xs text-ink-secondary hover:text-red-700"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Delete</span>
-                          </button>
+                            Details
+                          </Link>
                         </div>
                       </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-
-              <AddressFormModal
-                open={addressModalOpen}
-                onOpenChange={setAddressModalOpen}
-                initialAddress={editingAddress}
-                onSave={(data) => {
-                  if (editingAddress) {
-                    updateAddress(editingAddress.id, data);
-                  } else {
-                    addAddress(data);
-                  }
-                }}
-              />
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </AccountLayout>

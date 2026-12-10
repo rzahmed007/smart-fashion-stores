@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   Check,
   ChevronDown,
@@ -19,10 +20,13 @@ import { Swiper, SwiperSlide } from 'swiper/react';
 import { Pagination } from 'swiper/modules';
 import 'swiper/css';
 import 'swiper/css/pagination';
+import { useCatalogStore } from '@/store/useCatalogStore';
 import { catalogService } from '@/services/catalogService';
 import { useCartStore } from '@/store/useCartStore';
 import { useWishlistStore } from '@/store/useWishlistStore';
 import { useUIStore } from '@/store/useUIStore';
+import { applySeoMeta } from '@/utils/seo';
+import { BUSINESS_INFO } from '@/data/brandContent';
 import type { ColorVariant, ProductSize } from '@/types';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
@@ -66,13 +70,32 @@ function AccordionItem({
 }
 
 export default function ProductDetailsPage() {
+  const { pathname } = useLocation();
   const { slug } = useParams();
   const navigate = useNavigate();
 
+  const storeProducts = useCatalogStore((s) => s.products);
+  const catalogLoading = useCatalogStore((s) => s.isLoading);
+  const hasLoadedCatalog = useCatalogStore((s) => s.hasLoaded);
+  const catalogError = useCatalogStore((s) => s.error);
+  const fetchCatalog = useCatalogStore((s) => s.fetchCatalog);
+
   const product = useMemo(
-    () => (slug ? catalogService.getProductBySlug(slug) : undefined),
-    [slug]
+    () => (slug ? storeProducts.find((p) => p.slug === slug) : undefined),
+    [slug, storeProducts]
   );
+
+  useEffect(() => {
+    if (!product) return;
+    applySeoMeta({
+      title: `${product.name} | Smart Fashion Stores`,
+      description:
+        product.description ||
+        `${product.name} — Handcrafted luxury Indian ethnic wear at Smart Fashion Stores.`,
+      pathname,
+      type: 'product',
+    });
+  }, [product, pathname]);
 
   const addItem = useCartStore((s) => s.addItem);
   const setBuyNowItem = useCartStore((s) => s.setBuyNowItem);
@@ -88,6 +111,7 @@ export default function ProductDetailsPage() {
   const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 50 });
   const [quantity, setQuantity] = useState(1);
   const [variantError, setVariantError] = useState<string | null>(null);
+  const [isAddingToBag, setIsAddingToBag] = useState(false);
   const [addedFeedback, setAddedFeedback] = useState(false);
   const [sizeChartOpen, setSizeChartOpen] = useState(false);
   const [pincode, setPincode] = useState('');
@@ -99,19 +123,71 @@ export default function ProductDetailsPage() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (product) {
-      setSelectedColor(product.colors[0] ?? null);
-      const firstInStock = product.sizes.find((s) => s.inStock)?.size ?? null;
-      setSelectedSize(firstInStock);
-      setActiveImageIdx(0);
-      setQuantity(1);
-      setVariantError(null);
-      setAddedFeedback(false);
-      setPincodeStatus(null);
-      addRecentlyViewed(product.id);
+      queueMicrotask(() => {
+        setSelectedColor(product.colors[0] ?? null);
+        const firstInStock = product.sizes.find((s) => s.inStock)?.size ?? null;
+        setSelectedSize(firstInStock);
+        setActiveImageIdx(0);
+        setQuantity(1);
+        setVariantError(null);
+        setAddedFeedback(false);
+        setPincodeStatus(null);
+        addRecentlyViewed(product.id);
+      });
     }
   }, [product, addRecentlyViewed]);
 
+  const galleryImages = useMemo(() => {
+    if (!product) return [];
+    const colorImg = selectedColor?.image;
+    const base = [...product.images];
+    if (colorImg && !base.includes(colorImg)) {
+      return [colorImg, ...base];
+    }
+    if (colorImg) {
+      return [colorImg, ...base.filter((img) => img !== colorImg)];
+    }
+    return base;
+  }, [product, selectedColor]);
+
   if (!product) {
+    if ((catalogLoading || !hasLoadedCatalog) && !catalogError) {
+      return (
+        <section className="py-16 bg-ivory min-h-[70vh]">
+          <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 animate-pulse">
+              <div className="lg:col-span-7 aspect-[3/4] rounded-[4px] bg-[#ECE9DC]" />
+              <div className="lg:col-span-5 space-y-4 pt-4">
+                <div className="h-4 w-1/3 bg-[#ECE9DC] rounded" />
+                <div className="h-9 w-3/4 bg-[#ECE9DC] rounded" />
+                <div className="h-6 w-1/4 bg-[#ECE9DC] rounded" />
+                <div className="h-24 w-full bg-[#ECE9DC] rounded" />
+              </div>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    if (catalogError && storeProducts.length === 0) {
+      return (
+        <section className="py-20 bg-ivory">
+          <div className="mx-auto max-w-container px-4 text-center space-y-4">
+            <h1 className="font-serif text-3xl text-ink">Unable to load product</h1>
+            <p className="font-sans text-sm text-ink-secondary">{catalogError}</p>
+            <div className="flex justify-center gap-3 pt-2">
+              <Button type="button" variant="primary" onClick={() => void fetchCatalog(true)}>
+                Retry
+              </Button>
+              <Button asChild variant="outline">
+                <Link to="/shop">Browse Catalog</Link>
+              </Button>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
     return (
       <section className="py-20 bg-ivory">
         <div className="mx-auto max-w-container px-4 text-center">
@@ -126,18 +202,6 @@ export default function ProductDetailsPage() {
       </section>
     );
   }
-
-  const galleryImages = useMemo(() => {
-    const colorImg = selectedColor?.image;
-    const base = [...product.images];
-    if (colorImg && !base.includes(colorImg)) {
-      return [colorImg, ...base];
-    }
-    if (colorImg) {
-      return [colorImg, ...base.filter((img) => img !== colorImg)];
-    }
-    return base;
-  }, [product.images, selectedColor]);
 
   const activeImage = galleryImages[activeImageIdx] || galleryImages[0];
   const discountPercent = product.originalPrice
@@ -166,7 +230,8 @@ export default function ProductDetailsPage() {
     setQuantity((q) => Math.min(q, Math.max(1, stock)));
   };
 
-  const handleAddToBag = (buyNow = false) => {
+  const handleAddToBag = async (buyNow = false) => {
+    if (isAddingToBag) return;
     if (!selectedColor) {
       setVariantError('Please select a color variant.');
       return;
@@ -187,7 +252,17 @@ export default function ProductDetailsPage() {
       return;
     }
 
-    addItem(product, selectedColor, selectedSize, quantity);
+    setIsAddingToBag(true);
+    const ok = await addItem(product, selectedColor, selectedSize, quantity);
+    setIsAddingToBag(false);
+
+    if (!ok) {
+      setVariantError(
+        useCartStore.getState().cartError || 'Unable to add item to bag. Please try again.'
+      );
+      return;
+    }
+
     setAddedFeedback(true);
     window.setTimeout(() => {
       setAddedFeedback(false);
@@ -211,7 +286,7 @@ export default function ProductDetailsPage() {
     });
   };
 
-  const whatsappInquiryUrl = `https://wa.me/919820000000?text=${encodeURIComponent(
+  const whatsappInquiryUrl = `${BUSINESS_INFO.whatsappHref}?text=${encodeURIComponent(
     `Hello Smart Fashion Stores, I have a question about ${product.name} (SKU: ${product.sku}).`
   )}`;
 
@@ -259,16 +334,16 @@ export default function ProductDetailsPage() {
                     onClick={() => setActiveImageIdx(idx)}
                     aria-label={`View image ${idx + 1}`}
                     className={cn(
-                      'aspect-[3/4] overflow-hidden rounded-[4px] border bg-[#F1EFE4] transition-all',
+                      'group/thumb aspect-[3/4] overflow-hidden rounded-[4px] border bg-[#F1EFE4] transition-all duration-200',
                       activeImageIdx === idx
-                        ? 'border-brand-green ring-1 ring-brand-green'
-                        : 'border-border opacity-75 hover:opacity-100'
+                        ? 'border-brand-green ring-1 ring-brand-green shadow-sm'
+                        : 'border-border opacity-75 hover:opacity-100 hover:-translate-y-0.5 hover:border-brand-green/50'
                     )}
                   >
                     <img
                       src={img}
                       alt={`${product.name} thumbnail ${idx + 1}`}
-                      className="h-full w-full object-cover object-top"
+                      className="h-full w-full object-cover object-top transition-transform duration-300 group-hover/thumb:scale-105"
                     />
                   </button>
                 ))}
@@ -285,7 +360,11 @@ export default function ProductDetailsPage() {
                   setZoomOrigin({ x, y });
                 }}
               >
-                <img
+                <motion.img
+                  key={activeImage}
+                  initial={{ opacity: 0.65 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
                   src={activeImage}
                   alt={product.name}
                   style={
@@ -310,7 +389,7 @@ export default function ProductDetailsPage() {
           <div className="lg:col-span-5 space-y-6">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <span className="font-sans text-xs uppercase tracking-[0.16em] text-brand-secondary">
+                <span className="typo-label text-[11px] tracking-[0.15em] text-brand-secondary">
                   {product.category} · SKU {product.sku}
                 </span>
                 <div className="flex items-center gap-1 font-sans text-xs text-ink">
@@ -320,7 +399,7 @@ export default function ProductDetailsPage() {
                 </div>
               </div>
 
-              <h1 className="mt-2 font-serif text-[28px] sm:text-[36px] font-medium leading-[1.12] text-ink">
+              <h1 className="mt-2 typo-heading text-[28px] sm:text-[36px] text-ink">
                 {product.name}
               </h1>
               <p className="mt-1.5 font-sans text-sm text-ink-secondary">
@@ -355,7 +434,7 @@ export default function ProductDetailsPage() {
             {/* Fabric Summary */}
             <div className="px-4 py-3 rounded-[4px] bg-white border border-border flex items-center justify-between gap-4">
               <div>
-                <p className="font-sans text-[11px] uppercase tracking-[0.14em] text-ink-secondary">
+                <p className="typo-label text-[10.5px] tracking-[0.14em] text-ink-secondary">
                   Fabric & Craft
                 </p>
                 <p className="font-sans text-sm font-medium text-ink mt-0.5">{product.fabric}</p>
@@ -455,10 +534,13 @@ export default function ProductDetailsPage() {
                   type="button"
                   variant="outline"
                   size="lg"
+                  disabled={isAddingToBag}
                   onClick={() => handleAddToBag(false)}
                   className="h-12 w-full"
                 >
-                  {addedFeedback ? (
+                  {isAddingToBag ? (
+                    <span>Adding...</span>
+                  ) : addedFeedback ? (
                     <>
                       <Check className="w-4 h-4" />
                       <span>Added</span>
@@ -582,7 +664,7 @@ export default function ProductDetailsPage() {
 
         {/* Related Products */}
         <div className="mt-16 pt-12 border-t border-border">
-          <h2 className="font-serif text-[28px] sm:text-[34px] font-medium text-ink mb-6">
+          <h2 className="typo-heading text-[28px] sm:text-[34px] text-ink mb-6">
             You May Also Like
           </h2>
           <ProductGrid products={relatedProducts} />
@@ -591,7 +673,7 @@ export default function ProductDetailsPage() {
         {/* Recently Viewed */}
         {recentlyViewedProducts.length > 0 && (
           <div className="mt-14 pt-12 border-t border-border">
-            <h2 className="font-serif text-[26px] sm:text-[32px] font-medium text-ink mb-6">
+            <h2 className="typo-heading text-[26px] sm:text-[32px] text-ink mb-6">
               Recently Viewed
             </h2>
             <ProductGrid products={recentlyViewedProducts} />
@@ -614,10 +696,11 @@ export default function ProductDetailsPage() {
             type="button"
             variant="outline"
             size="md"
+            disabled={isAddingToBag}
             onClick={() => handleAddToBag(false)}
             className="flex-1 h-10 text-xs"
           >
-            Add to Bag
+            {isAddingToBag ? 'Adding...' : 'Add to Bag'}
           </Button>
           <Button
             type="button"

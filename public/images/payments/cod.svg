@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 28" role="img" aria-label="Cash on Delivery">
+  <title>Cash on Delivery</title>
+  <g fill="none" stroke="#FAF9F0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.92">
+    <rect x="2" y="6" width="24" height="16" rx="2.5" />
+    <circle cx="14" cy="14" r="3.2" />
+    <path d="M5.5 10h.5M22 18h.5" />
+  </g>
+  <text x="33" y="18.2" fill="#FAF9F0" fill-opacity="0.92" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600" letter-spacing="0.08em">COD</text>
+</svg>
