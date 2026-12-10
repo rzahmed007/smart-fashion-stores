@@ -283,6 +283,37 @@ add_action('rest_api_init', function () {
 
             $order_id = (int) $req->get_param('order_id');
             $redirect_url = esc_url_raw((string) $req->get_param('redirect_url'));
+            $allowed_origins = [
+                'https://smartfashionstores.in',
+                'https://www.smartfashionstores.in',
+            ];
+
+            $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+
+            if ($host === 'staging.s.smartfashionstores.in') {
+                $allowed_origins[] = 'http://localhost:5173';
+                $allowed_origins[] = 'http://127.0.0.1:5173';
+            }
+
+            if (empty($redirect_url)) {
+                $redirect_url = 'https://smartfashionstores.in/checkout';
+            }
+
+            $parts = wp_parse_url($redirect_url);
+            $origin = is_array($parts)
+                ? strtolower(($parts['scheme'] ?? '') . '://' . ($parts['host'] ?? ''))
+                    . (isset($parts['port']) ? ':' . $parts['port'] : '')
+                : '';
+
+            if (!in_array($origin, $allowed_origins, true)
+                || isset($parts['user'])
+                || isset($parts['pass'])) {
+                return new WP_Error(
+                    'invalid_redirect_url',
+                    'Invalid payment redirect URL.',
+                    ['status' => 400]
+                );
+            }
             $order = wc_get_order($order_id);
             if (!$order) {
                 return new WP_Error('order_not_found', 'Order not found.', ['status' => 404]);
@@ -333,7 +364,7 @@ add_action('rest_api_init', function () {
                         'paymentFlow' => [
                             'type' => 'PG_CHECKOUT',
                             'merchantUrls' => [
-                                'redirectUrl' => $redirect_url ?: home_url('/checkout'),
+                                'redirectUrl' => $redirect_url,
                             ],
                         ],
                     ]),
