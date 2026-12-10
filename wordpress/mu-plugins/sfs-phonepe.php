@@ -296,7 +296,11 @@ add_action('rest_api_init', function () {
             }
 
             if (empty($redirect_url)) {
-                $redirect_url = 'https://smartfashionstores.in/checkout';
+                return new WP_Error(
+                    'missing_redirect_url',
+                    'Payment return URL is required.',
+                    ['status' => 400]
+                );
             }
 
             $parts = wp_parse_url($redirect_url);
