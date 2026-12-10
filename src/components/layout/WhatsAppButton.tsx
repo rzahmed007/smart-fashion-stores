@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type RefObject } from 'react';
 import { useLocation } from 'react-router-dom';
-import { MessageCircle } from 'lucide-react';
+import { WhatsAppBrandIcon } from '@/components/ui/WhatsAppBrandIcon';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { BUSINESS_INFO } from '@/data/brandContent';
 import { cn } from '@/utils/cn';
@@ -131,7 +131,7 @@ export function WhatsAppButton({
         isCompact ? 'h-10 w-10 sm:h-11 sm:w-11 p-0 lg:h-10 lg:w-10' : 'h-10 px-3.5 gap-2'
       )}
     >
-      <MessageCircle className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+      <WhatsAppBrandIcon className="w-[18px] h-[18px] shrink-0" />
       {!isCompact && (
         <span className="font-sans text-xs font-medium tracking-[0.05em] whitespace-nowrap">
           WhatsApp Concierge
