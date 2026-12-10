@@ -156,4 +156,42 @@ describe('mapWCProductToProduct', () => {
     );
     assert.equal(futureProduct.railImage, '/images/rail/kurti-ivory-sage.png');
   });
+
+  it('extracts colors from Color, Colour, pa_color, and pa_colour attributes', () => {
+    const withColor = mapWCProductToProduct(
+      makeBaseWCProduct({
+        attributes: [
+          {
+            id: 1,
+            name: 'Color',
+            taxonomy: 'pa_color',
+            has_variations: true,
+            terms: [
+              { id: 10, name: 'Emerald', slug: 'emerald' },
+              { id: 11, name: 'Ivory', slug: 'ivory' },
+            ],
+          },
+        ],
+      })
+    );
+    assert.equal(withColor.colors.length, 2);
+    assert.equal(withColor.colors[0].name, 'Emerald');
+    assert.equal(withColor.colors[1].name, 'Ivory');
+
+    const withColour = mapWCProductToProduct(
+      makeBaseWCProduct({
+        attributes: [
+          {
+            id: 2,
+            name: 'Colour',
+            taxonomy: 'pa_colour',
+            has_variations: true,
+            terms: [{ id: 12, name: 'Maroon', slug: 'maroon' }],
+          },
+        ],
+      })
+    );
+    assert.equal(withColour.colors.length, 1);
+    assert.equal(withColour.colors[0].name, 'Maroon');
+  });
 });

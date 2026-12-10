@@ -147,7 +147,8 @@ function extractColors(
     (a) =>
       a.name.toLowerCase().includes('color') ||
       a.name.toLowerCase().includes('colour') ||
-      a.taxonomy.toLowerCase().includes('color')
+      a.taxonomy.toLowerCase().includes('color') ||
+      a.taxonomy.toLowerCase().includes('colour')
   );
 
   if (colorAttr && colorAttr.terms.length > 0) {
