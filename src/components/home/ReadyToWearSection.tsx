@@ -1,9 +1,11 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { COLLECTIONS } from '@/data/catalog';
+import { BUSINESS_INFO } from '@/data/brandContent';
 import { Button } from '@/components/ui/Button';
+import { WhatsAppBrandIcon } from '@/components/ui/WhatsAppBrandIcon';
 import { InteractiveCard } from '@/components/ui/InteractiveCard';
 import {
   EDITORIAL_EASE,
@@ -155,7 +157,7 @@ export function ReadyToWearSection() {
 
             {/* 5. Primary CTA enters last */}
             <motion.div
-              className="pt-1"
+              className="pt-1 flex flex-wrap items-center gap-3"
               initial={initialState}
               animate={animateTarget}
               variants={{
@@ -168,7 +170,7 @@ export function ReadyToWearSection() {
                 ease: EDITORIAL_EASE,
               }}
             >
-              <Button
+              {/* <Button
                 asChild
                 variant="primary"
                 size="lg"
@@ -181,7 +183,21 @@ export function ReadyToWearSection() {
                     className="w-4 h-4 transition-transform duration-300 ease-out group-hover/rtwcta:translate-x-1"
                   />
                 </Link>
-              </Button>
+              </Button> */}
+              <a
+                href={BUSINESS_INFO.whatsappChannelUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Join our WhatsApp Channel (opens in a new tab)"
+                className="group/rtwwa inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 rounded-[4px] bg-ivory text-[#203D19] border border-[#203D19]/25 typo-label text-[11px] tracking-[0.12em] transition-all duration-300 ease-out hover:bg-[#F3EEDB] hover:border-[#203D19]/45 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2"
+              >
+                <WhatsAppBrandIcon className="w-4 h-4 text-[#1E5631] shrink-0" />
+                <span>JOIN OUR WHATSAPP CHANNEL</span>
+                <ArrowUpRight
+                  className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none group-hover/rtwwa:translate-x-0.5 group-hover/rtwwa:-translate-y-0.5"
+                  aria-hidden="true"
+                />
+              </a>
             </motion.div>
           </motion.div>
 
