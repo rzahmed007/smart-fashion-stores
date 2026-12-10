@@ -117,31 +117,54 @@ describe('mapWCProductToProduct', () => {
       'https://example.com/a.jpg',
       'https://example.com/b.jpg',
     ]);
-    assert.equal(mapped.sizes.length, 1);
-    assert.equal(mapped.sizes[0].size, 'Free Size');
-    assert.equal(mapped.sizes[0].inStock, true);
+    assert.equal(mapped.sizes.length, 0);
+    assert.equal(mapped.colors.length, 0);
   });
 
-  it('marks out-of-stock products as inStock: false', () => {
+  it('marks out-of-stock products as inStock: false when size attributes exist', () => {
     const mapped = mapWCProductToProduct(
-      makeBaseWCProduct({ is_in_stock: false, low_stock_remaining: 0 })
+      makeBaseWCProduct({
+        is_in_stock: false,
+        low_stock_remaining: 0,
+        attributes: [
+          {
+            id: 0,
+            name: 'Size',
+            taxonomy: null,
+            has_variations: false,
+            terms: [{ id: 0, name: 'M', slug: 'm' }],
+          },
+        ],
+      })
     );
     assert.equal(mapped.sizes[0].inStock, false);
     assert.equal(mapped.sizes[0].stockCount, 0);
   });
 
-  it('handles missing images and missing size attributes safely', () => {
+  it('handles missing images and missing size/color attributes safely without fake fallbacks', () => {
     const mapped = mapWCProductToProduct(
       makeBaseWCProduct({ images: [], attributes: [], variations: [] })
     );
     assert.ok(mapped.images.length >= 1);
-    assert.equal(mapped.sizes.length, 1);
-    assert.equal(mapped.sizes[0].size, 'Free Size');
-    assert.equal(mapped.sizes[0].inStock, true);
+    assert.equal(mapped.sizes.length, 0);
+    assert.equal(mapped.colors.length, 0);
   });
 
   it('assigns transparent cutout railImage paths for live rail and fallback products', () => {
-    const senisa = mapWCProductToProduct(makeBaseWCProduct({ id: 157 }));
+    const senisa = mapWCProductToProduct(
+      makeBaseWCProduct({
+        id: 157,
+        attributes: [
+          {
+            id: 0,
+            name: 'Color',
+            taxonomy: null,
+            has_variations: true,
+            terms: [{ id: 0, name: 'Red', slug: 'Red' }],
+          },
+        ],
+      })
+    );
     assert.equal(senisa.railImage, '/images/rail/wc-157-senisa.png');
     assert.equal(senisa.colors[0].railImage, '/images/rail/wc-157-senisa.png');
 
@@ -155,5 +178,43 @@ describe('mapWCProductToProduct', () => {
       })
     );
     assert.equal(futureProduct.railImage, '/images/rail/kurti-ivory-sage.png');
+  });
+
+  it('extracts colors from Color, Colour, pa_color, and pa_colour attributes', () => {
+    const withColor = mapWCProductToProduct(
+      makeBaseWCProduct({
+        attributes: [
+          {
+            id: 1,
+            name: 'Color',
+            taxonomy: 'pa_color',
+            has_variations: true,
+            terms: [
+              { id: 10, name: 'Emerald', slug: 'emerald' },
+              { id: 11, name: 'Ivory', slug: 'ivory' },
+            ],
+          },
+        ],
+      })
+    );
+    assert.equal(withColor.colors.length, 2);
+    assert.equal(withColor.colors[0].name, 'Emerald');
+    assert.equal(withColor.colors[1].name, 'Ivory');
+
+    const withColour = mapWCProductToProduct(
+      makeBaseWCProduct({
+        attributes: [
+          {
+            id: 2,
+            name: 'Colour',
+            taxonomy: 'pa_colour',
+            has_variations: true,
+            terms: [{ id: 12, name: 'Maroon', slug: 'maroon' }],
+          },
+        ],
+      })
+    );
+    assert.equal(withColour.colors.length, 1);
+    assert.equal(withColour.colors[0].name, 'Maroon');
   });
 });
