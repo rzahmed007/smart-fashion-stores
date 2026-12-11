@@ -9,6 +9,15 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+function sfs_rzp_is_production_host(): bool {
+    $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+    return in_array($host, [
+        's.smartfashionstores.in',
+        'smartfashionstores.in',
+        'www.smartfashionstores.in',
+    ], true);
+}
+
 function sfs_rzp_get_credentials(): array {
     $wc_settings = get_option('woocommerce_razorpay_settings', []);
     $key_id = defined('SFS_RAZORPAY_KEY_ID')
@@ -21,14 +30,8 @@ function sfs_rzp_get_credentials(): array {
         ? SFS_RAZORPAY_WEBHOOK_SECRET
         : (string) ($wc_settings['webhook_secret'] ?? '');
 
-    $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
-    $is_production_host = in_array($host, [
-        's.smartfashionstores.in',
-        'smartfashionstores.in',
-        'www.smartfashionstores.in'
-    ], true);
     $trimmed_key_id = trim($key_id);
-    if ($is_production_host && strpos($trimmed_key_id, 'rzp_test_') === 0) {
+    if (sfs_rzp_is_production_host() && strpos($trimmed_key_id, 'rzp_test_') === 0) {
         return ['key_id' => '', 'key_secret' => '', 'webhook_secret' => ''];
     }
 
@@ -37,6 +40,19 @@ function sfs_rzp_get_credentials(): array {
         'key_secret' => trim($key_secret),
         'webhook_secret' => trim($webhook_secret),
     ];
+}
+
+function sfs_rzp_has_valid_credentials(array $creds, bool $require_webhook = true): bool {
+    if (empty($creds['key_id']) || empty($creds['key_secret'])) {
+        return false;
+    }
+    if ($require_webhook && empty($creds['webhook_secret'])) {
+        return false;
+    }
+    if (sfs_rzp_is_production_host() && strpos($creds['key_id'], 'rzp_live_') !== 0) {
+        return false;
+    }
+    return true;
 }
 
 add_action('plugins_loaded', function () {
@@ -82,7 +98,7 @@ add_action('plugins_loaded', function () {
                 return false;
             }
             $creds = sfs_rzp_get_credentials();
-            return !empty($creds['key_id']) && !empty($creds['key_secret']);
+            return sfs_rzp_has_valid_credentials($creds, true);
         }
 
         public function process_payment($order_id): array {
@@ -155,7 +171,7 @@ function sfs_rzp_api_request(string $method, string $path, array $creds, ?array 
 
 function sfs_rzp_is_gateway_enabled(): bool {
     if (!function_exists('WC') || !WC()->payment_gateways()) {
-        return true;
+        return false;
     }
     $gateways = WC()->payment_gateways()->payment_gateways();
     if (!isset($gateways['sfs_razorpay'])) {
@@ -164,13 +180,115 @@ function sfs_rzp_is_gateway_enabled(): bool {
     return ($gateways['sfs_razorpay']->enabled ?? 'no') === 'yes';
 }
 
+function sfs_rzp_acquire_lock(string $lock_name): bool {
+    global $wpdb;
+    if (isset($wpdb) && is_object($wpdb) && method_exists($wpdb, 'get_var')) {
+        $acquired = $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 0)', $lock_name));
+        return (int) $acquired === 1;
+    }
+    return add_option('sfs_lock_' . md5($lock_name), time(), '', 'no');
+}
+
+function sfs_rzp_release_lock(string $lock_name): void {
+    global $wpdb;
+    if (isset($wpdb) && is_object($wpdb) && method_exists($wpdb, 'get_var')) {
+        $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name));
+        return;
+    }
+    delete_option('sfs_lock_' . md5($lock_name));
+}
+
+function sfs_rzp_find_order_by_payment_id(string $payment_id, int $exclude_order_id = 0): array {
+    $args = [
+        'limit' => 1,
+        'return' => 'ids',
+        'meta_query' => [
+            [
+                'key' => '_sfs_razorpay_payment_id',
+                'value' => $payment_id,
+                'compare' => '=',
+            ],
+        ],
+    ];
+    if ($exclude_order_id > 0) {
+        $args['exclude'] = [$exclude_order_id];
+    }
+    return wc_get_orders($args);
+}
+
+function sfs_rzp_complete_order_payment(
+    WC_Order $order,
+    string $payment_id,
+    string $rzp_order_id,
+    int $amount_paise,
+    string $currency,
+    string $note
+) {
+    $order_id = $order->get_id();
+    $lock_name = 'sfs_rzp_complete_' . $order_id;
+    if (!sfs_rzp_acquire_lock($lock_name)) {
+        return new WP_Error('concurrent_request', 'Payment completion already in progress.', ['status' => 429]);
+    }
+
+    try {
+        $fresh_order = wc_get_order($order_id);
+        if (!$fresh_order) {
+            return new WP_Error('order_not_found', 'Order not found.', ['status' => 404]);
+        }
+
+        if ($fresh_order->is_paid()) {
+            return [
+                'verified' => true,
+                'already_paid' => true,
+                'status' => $fresh_order->get_status(),
+                'order_id' => $order_id,
+            ];
+        }
+
+        if ($fresh_order->get_payment_method() !== 'sfs_razorpay') {
+            return new WP_Error('invalid_gateway', 'Order payment method is not Razorpay.', ['status' => 400]);
+        }
+
+        if (!$fresh_order->has_status(['pending', 'on-hold', 'failed'])) {
+            return new WP_Error('invalid_order_status', 'Order is not in a payable status.', ['status' => 409]);
+        }
+
+        if ($payment_id !== '' && !empty(sfs_rzp_find_order_by_payment_id($payment_id, $order_id))) {
+            return new WP_Error('duplicate_payment', 'Payment ID already associated with another order.', ['status' => 409]);
+        }
+
+        $expected_paise = (int) round(((float) $fresh_order->get_total()) * 100);
+        $expected_currency = $fresh_order->get_currency() ?: 'INR';
+
+        if ($amount_paise !== $expected_paise || $currency !== $expected_currency) {
+            return new WP_Error('payment_mismatch', 'Payment capture or amount validation failed.', ['status' => 400]);
+        }
+
+        if ($payment_id !== '') {
+            $fresh_order->update_meta_data('_sfs_razorpay_payment_id', $payment_id);
+        }
+        $fresh_order->payment_complete($payment_id ?: $rzp_order_id);
+        $fresh_order->add_order_note($note);
+        $fresh_order->save();
+
+        return [
+            'verified' => true,
+            'already_paid' => false,
+            'status' => $fresh_order->get_status(),
+            'order_id' => $order_id,
+        ];
+    } finally {
+        sfs_rzp_release_lock($lock_name);
+    }
+}
+
 add_action('rest_api_init', function () {
     register_rest_route('sfs/v1', '/payments/razorpay/config', [
         'methods' => 'GET',
         'permission_callback' => '__return_true',
         'callback' => function () {
             $creds = sfs_rzp_get_credentials();
-            $enabled = sfs_rzp_is_gateway_enabled() && !empty($creds['key_id']) && !empty($creds['key_secret']);
+            $enabled = sfs_rzp_is_gateway_enabled() && sfs_rzp_has_valid_credentials($creds, true);
             return rest_ensure_response([
                 'enabled' => $enabled,
                 'key_id' => $enabled ? $creds['key_id'] : null,
@@ -186,7 +304,7 @@ add_action('rest_api_init', function () {
                 return new WP_Error('gateway_disabled', 'Razorpay payment gateway is currently disabled.', ['status' => 400]);
             }
             $creds = sfs_rzp_get_credentials();
-            if (empty($creds['key_id']) || empty($creds['key_secret'])) {
+            if (!sfs_rzp_has_valid_credentials($creds, true)) {
                 return new WP_Error('gateway_unconfigured', 'Razorpay is not configured.', ['status' => 503]);
             }
 
@@ -209,37 +327,56 @@ add_action('rest_api_init', function () {
                 return new WP_Error('invalid_gateway', 'Order payment method is not Razorpay.', ['status' => 400]);
             }
 
-            $lock_key = 'sfs_rzp_lock_' . $order_id;
-            if (get_transient($lock_key)) {
+            if (!$order->has_status(['pending', 'on-hold', 'failed'])) {
+                return new WP_Error('invalid_order_status', 'Order is not in a payable status.', ['status' => 409]);
+            }
+
+            $lock_name = 'sfs_rzp_init_' . $order_id;
+            if (!sfs_rzp_acquire_lock($lock_name)) {
                 return new WP_Error('concurrent_request', 'Payment initialization already in progress.', ['status' => 429]);
             }
-            set_transient($lock_key, 1, 15);
 
             try {
-                $existing_rzp_order_id = (string) $order->get_meta('_sfs_razorpay_order_id', true);
-                $amount_paise = (int) round(((float) $order->get_total()) * 100);
-                $currency = $order->get_currency() ?: 'INR';
+                $fresh_order = wc_get_order($order_id);
+                if (!$fresh_order || $fresh_order->is_paid()) {
+                    return new WP_Error('already_paid', 'Order is already paid.', ['status' => 409]);
+                }
+
+                $existing_rzp_order_id = (string) $fresh_order->get_meta('_sfs_razorpay_order_id', true);
+                $amount_paise = (int) round(((float) $fresh_order->get_total()) * 100);
+                $currency = $fresh_order->get_currency() ?: 'INR';
 
                 if ($amount_paise <= 0) {
                     return new WP_Error('invalid_amount', 'Order total must be greater than zero.', ['status' => 400]);
                 }
 
                 if ($existing_rzp_order_id !== '') {
-                    return rest_ensure_response([
-                        'key_id' => $creds['key_id'],
-                        'razorpay_order_id' => $existing_rzp_order_id,
-                        'amount' => $amount_paise,
-                        'currency' => $currency,
-                        'order_id' => $order->get_id(),
-                    ]);
+                    $existing_rzp = sfs_rzp_api_request('GET', '/orders/' . rawurlencode($existing_rzp_order_id), $creds);
+                    if (!is_wp_error($existing_rzp)) {
+                        $rzp_status = (string) ($existing_rzp['status'] ?? '');
+                        $rzp_amt = (int) ($existing_rzp['amount'] ?? 0);
+                        $rzp_cur = (string) ($existing_rzp['currency'] ?? '');
+                        if ($rzp_status === 'paid') {
+                            return new WP_Error('already_paid', 'Razorpay order is already paid.', ['status' => 409]);
+                        }
+                        if ($rzp_amt === $amount_paise && $rzp_cur === $currency) {
+                            return rest_ensure_response([
+                                'key_id' => $creds['key_id'],
+                                'razorpay_order_id' => $existing_rzp_order_id,
+                                'amount' => $amount_paise,
+                                'currency' => $currency,
+                                'order_id' => $fresh_order->get_id(),
+                            ]);
+                        }
+                    }
                 }
 
                 $rzp_order = sfs_rzp_api_request('POST', '/orders', $creds, [
                     'amount' => $amount_paise,
                     'currency' => $currency,
-                    'receipt' => 'wc_order_' . $order->get_id(),
+                    'receipt' => 'wc_order_' . $fresh_order->get_id(),
                     'notes' => [
-                        'wc_order_id' => (string) $order->get_id(),
+                        'wc_order_id' => (string) $fresh_order->get_id(),
                     ],
                 ]);
 
@@ -252,18 +389,18 @@ add_action('rest_api_init', function () {
                     return new WP_Error('razorpay_error', 'Invalid Razorpay order response.', ['status' => 502]);
                 }
 
-                $order->update_meta_data('_sfs_razorpay_order_id', $rzp_order_id);
-                $order->save();
+                $fresh_order->update_meta_data('_sfs_razorpay_order_id', $rzp_order_id);
+                $fresh_order->save();
 
                 return rest_ensure_response([
                     'key_id' => $creds['key_id'],
                     'razorpay_order_id' => $rzp_order_id,
                     'amount' => $amount_paise,
                     'currency' => $currency,
-                    'order_id' => $order->get_id(),
+                    'order_id' => $fresh_order->get_id(),
                 ]);
             } finally {
-                delete_transient($lock_key);
+                sfs_rzp_release_lock($lock_name);
             }
         },
     ]);
@@ -309,44 +446,34 @@ add_action('rest_api_init', function () {
                 return new WP_Error('invalid_signature', 'Razorpay payment signature verification failed.', ['status' => 400]);
             }
 
-            // Prevent same payment_id from being reused across multiple WooCommerce orders.
-            $existing_orders = wc_get_orders([
-                'limit' => 1,
-                'meta_key' => '_sfs_razorpay_payment_id',
-                'meta_value' => $payment_id,
-                'exclude' => [$order_id],
-                'return' => 'ids',
-            ]);
-            if (!empty($existing_orders)) {
-                return new WP_Error('duplicate_payment', 'Payment ID already associated with another order.', ['status' => 409]);
-            }
-
             $payment = sfs_rzp_api_request('GET', '/payments/' . rawurlencode($payment_id), $creds);
             if (is_wp_error($payment)) {
                 return $payment;
             }
 
-            $expected_paise = (int) round(((float) $order->get_total()) * 100);
-            $expected_currency = $order->get_currency() ?: 'INR';
-
             if (
                 ($payment['status'] ?? '') !== 'captured' ||
-                ($payment['order_id'] ?? '') !== $stored_rzp_order_id ||
-                (int) ($payment['amount'] ?? 0) !== $expected_paise ||
-                ($payment['currency'] ?? '') !== $expected_currency
+                ($payment['order_id'] ?? '') !== $stored_rzp_order_id
             ) {
-                return new WP_Error('payment_mismatch', 'Payment capture or amount validation failed.', ['status' => 400]);
+                return new WP_Error('payment_mismatch', 'Payment capture or order validation failed.', ['status' => 400]);
             }
 
-            $order->update_meta_data('_sfs_razorpay_payment_id', $payment_id);
-            $order->payment_complete($payment_id);
-            $order->add_order_note('Razorpay payment verified and captured. Payment ID: ' . $payment_id);
-            $order->save();
+            $result = sfs_rzp_complete_order_payment(
+                $order,
+                $payment_id,
+                $stored_rzp_order_id,
+                (int) ($payment['amount'] ?? 0),
+                (string) ($payment['currency'] ?? ''),
+                'Razorpay payment verified and captured. Payment ID: ' . $payment_id
+            );
+            if (is_wp_error($result)) {
+                return $result;
+            }
 
             return rest_ensure_response([
                 'verified' => true,
-                'status' => $order->get_status(),
-                'order_id' => $order->get_id(),
+                'status' => $result['status'],
+                'order_id' => $result['order_id'],
             ]);
         },
     ]);
@@ -402,26 +529,35 @@ add_action('rest_api_init', function () {
             if ($rzp_order_id !== '') {
                 $orders = wc_get_orders([
                     'limit' => 1,
-                    'meta_key' => '_sfs_razorpay_order_id',
-                    'meta_value' => $rzp_order_id,
+                    'meta_query' => [
+                        [
+                            'key' => '_sfs_razorpay_order_id',
+                            'value' => $rzp_order_id,
+                            'compare' => '=',
+                        ],
+                    ],
                 ]);
                 if (!empty($orders)) {
                     $order = $orders[0];
                     if (in_array($event, ['payment.captured', 'order.paid'], true)) {
-                        if (!$order->is_paid()) {
-                            $expected_paise = (int) round(((float) $order->get_total()) * 100);
-                            $amt = (int) ($payment_entity['amount'] ?? 0);
-                            $cur = (string) ($payment_entity['currency'] ?? '');
-                            if ($amt === $expected_paise && $cur === ($order->get_currency() ?: 'INR')) {
-                                if ($payment_id !== '') {
-                                    $order->update_meta_data('_sfs_razorpay_payment_id', $payment_id);
-                                }
-                                $order->payment_complete($payment_id ?: $rzp_order_id);
-                                $order->add_order_note('Razorpay webhook (' . $event . ') confirmed payment.');
-                                $order->save();
-                            }
+                        $payment_status = (string) ($payment_entity['status'] ?? '');
+                        $entity_order_id = (string) ($payment_entity['order_id'] ?? $rzp_order_id);
+                        if ($payment_status === 'captured' && $entity_order_id === $rzp_order_id) {
+                            sfs_rzp_complete_order_payment(
+                                $order,
+                                $payment_id,
+                                $rzp_order_id,
+                                (int) ($payment_entity['amount'] ?? 0),
+                                (string) ($payment_entity['currency'] ?? ''),
+                                'Razorpay webhook (' . $event . ') confirmed payment.'
+                            );
                         }
-                    } elseif ($event === 'payment.failed' && !$order->is_paid()) {
+                    } elseif (
+                        $event === 'payment.failed' &&
+                        !$order->is_paid() &&
+                        $order->get_payment_method() === 'sfs_razorpay' &&
+                        $order->has_status(['pending', 'on-hold'])
+                    ) {
                         $order->update_status('failed', 'Razorpay webhook reported payment failure.');
                     }
                 }
