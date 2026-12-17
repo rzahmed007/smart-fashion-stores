@@ -176,7 +176,7 @@ describe('mapWCProductToProduct', () => {
         categories: [{ id: 18, name: 'Kurtis', slug: 'kurtis', link: '' }],
       })
     );
-    assert.equal(noImageProduct.railImage, '/images/rail/salwar-suit-emerald.png');
+    assert.equal(noImageProduct.railImage, '/images/placeholder-garment.svg');
   });
 
   it('extracts colors from Color, Colour, pa_color, and pa_colour attributes', () => {

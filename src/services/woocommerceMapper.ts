@@ -39,7 +39,7 @@ const CATEGORY_FALLBACK_IMAGES: Record<string, string> = {
   'festive-wear': '/images/festive-banarasi-sharara.jpg',
 };
 
-const NEUTRAL_RAIL_PLACEHOLDER = '/images/rail/salwar-suit-emerald.png';
+const NEUTRAL_RAIL_PLACEHOLDER = '/images/placeholder-garment.svg';
 
 function resolveWCRailImage(wc: WCStoreProduct): string {
   const primaryImage = wc.images?.find((img) => Boolean(img?.src))?.src;
