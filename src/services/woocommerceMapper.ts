@@ -39,34 +39,12 @@ const CATEGORY_FALLBACK_IMAGES: Record<string, string> = {
   'festive-wear': '/images/festive-banarasi-sharara.jpg',
 };
 
-const WC_RAIL_IMAGE_BY_ID: Record<string, string> = {
-  '157': '/images/rail/wc-157-senisa.png',
-  '152': '/images/rail/wc-152-mox.png',
-  '136': '/images/rail/wc-136-saniya.png',
-  '123': '/images/rail/wc-123-kasheesh.png',
-  '104': '/images/rail/wc-104-husnara.png',
-  '91': '/images/rail/wc-91-zohra.png',
-  '86': '/images/rail/wc-86-vs12009.png',
-};
-
-const CATEGORY_RAIL_FALLBACK_IMAGES: Record<string, string> = {
-  'salwar-suits': '/images/rail/salwar-suit-emerald.png',
-  kurtis: '/images/rail/kurti-ivory-sage.png',
-  gowns: '/images/rail/festive-banarasi-sharara.png',
-  'ready-to-wear': '/images/rail/rtw-olive-set.png',
-  unstitched: '/images/rail/sage-chanderi-detail.png',
-  'smart-collection': '/images/rail/smart-moss-kurta.png',
-  'festive-wear': '/images/rail/wedding-olive-velvet.png',
-};
+const NEUTRAL_RAIL_PLACEHOLDER = '/images/rail/salwar-suit-emerald.png';
 
 function resolveWCRailImage(wc: WCStoreProduct): string {
-  const byId = WC_RAIL_IMAGE_BY_ID[String(wc.id)];
-  if (byId) return byId;
-  for (const cat of wc.categories ?? []) {
-    const byCat = CATEGORY_RAIL_FALLBACK_IMAGES[cat.slug];
-    if (byCat) return byCat;
-  }
-  return '/images/rail/salwar-suit-emerald.png';
+  const primaryImage = wc.images?.find((img) => Boolean(img?.src))?.src;
+  if (primaryImage) return primaryImage;
+  return NEUTRAL_RAIL_PLACEHOLDER;
 }
 
 const VALID_SIZES: ProductSize[] = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'Free Size'];
