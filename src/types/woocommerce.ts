@@ -48,7 +48,7 @@ export interface WCStoreAttributeTerm {
 export interface WCStoreAttribute {
   id: number;
   name: string;
-  taxonomy: string;
+  taxonomy?: string | null;
   has_variations: boolean;
   terms: WCStoreAttributeTerm[];
 }

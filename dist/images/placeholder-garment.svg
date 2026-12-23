@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 440" fill="none">
+  <rect width="320" height="440" rx="12" fill="#FAF9F0"/>
+  <path d="M160 58c-9 0-16 7-16 16v10l-74 34c-6 3-10 9-10 16v14h200v-14c0-7-4-13-10-16l-74-34V74c0-9-7-16-16-16z" stroke="#263F12" stroke-opacity="0.22" stroke-width="3" fill="#EFECE0"/>
+  <rect x="78" y="148" width="164" height="232" rx="8" stroke="#263F12" stroke-opacity="0.18" stroke-width="2.5" fill="#F4F1E4"/>
+  <text x="160" y="270" text-anchor="middle" fill="#263F12" fill-opacity="0.45" font-family="Georgia, serif" font-size="14" letter-spacing="2">SMART FASHION</text>
+</svg>

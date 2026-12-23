@@ -52,40 +52,39 @@ export const catalogService = {
 
   /**
    * Returns a curated selection of products for the interactive hero clothing rail,
-   * prioritizing distinct primary garment imagery across categories.
-   * Designed to be backed by dynamic WooCommerce API queries in production.
+   * prioritizing featured/best-selling/new-arrival WooCommerce products with distinct imagery.
    */
   getHeroRailProducts(limit = 7): Product[] {
-    const preferredOrder = [
-      'sfs-002', // Aaranya Ivory Botanical Kurti Set
-      'sfs-003', // Veda Moss Mandarin Collar Kurta Set
-      'sfs-004', // Noor Emerald Banarasi Zari Sharara Set
-      'sfs-001', // Maharani Emerald Chanderi Anarkali Set (initial center showcase)
-      'sfs-005', // Kaveri Olive Pintuck Linen Set
-      'sfs-007', // Ira Olive Velvet & Tissue Ensemble
-      'sfs-008', // Meera Sage Embroidered Chanderi Kurti
+    const products = useCatalogStore.getState().products;
+    if (products.length === 0) return [];
+
+    const prioritized = [
+      ...products.filter((p) => p.isBestSeller || p.isNewArrival),
+      ...products.filter((p) => !p.isBestSeller && !p.isNewArrival),
     ];
 
-    const products = useCatalogStore.getState().products;
-    const byId = new Map(products.map((p) => [p.id, p]));
     const selected: Product[] = [];
+    const seenIds = new Set<string>();
     const seenImages = new Set<string>();
 
-    for (const id of preferredOrder) {
-      const product = byId.get(id);
-      if (product && product.images[0] && !seenImages.has(product.images[0])) {
+    // First pass: prefer distinct primary images
+    for (const product of prioritized) {
+      if (selected.length >= limit) break;
+      if (seenIds.has(product.id)) continue;
+      const primaryImg = product.images[0];
+      if (primaryImg && !seenImages.has(primaryImg)) {
         selected.push(product);
-        seenImages.add(product.images[0]);
+        seenIds.add(product.id);
+        seenImages.add(primaryImg);
       }
     }
 
-    // Fill dynamically from remaining catalog items if preferred items are unavailable (e.g., WooCommerce feed)
-    for (const product of products) {
+    // Second pass: include remaining products without duplicating IDs
+    for (const product of prioritized) {
       if (selected.length >= limit) break;
-      const primaryImg = product.images[0];
-      if (primaryImg && !seenImages.has(primaryImg) && !selected.some((s) => s.id === product.id)) {
+      if (!seenIds.has(product.id)) {
         selected.push(product);
-        seenImages.add(primaryImg);
+        seenIds.add(product.id);
       }
     }
 

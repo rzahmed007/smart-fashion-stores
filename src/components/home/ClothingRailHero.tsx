@@ -12,8 +12,8 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import { catalogService } from '@/services/catalogService';
-import { PRODUCTS } from '@/data/catalog';
 import { useCatalogStore } from '@/store/useCatalogStore';
+import { CatalogEmptyState, CatalogErrorState } from '@/components/ui/CatalogStates';
 import type { Product } from '@/types';
 import { useUIStore } from '@/store/useUIStore';
 import { useWishlistStore } from '@/store/useWishlistStore';
@@ -72,19 +72,17 @@ export function ClothingRailHero({
   secondaryCtaTo = DEFAULT_COPY.secondaryCtaTo,
 }: ClothingRailHeroProps) {
   const storeProducts = useCatalogStore((s) => s.products);
+  const catalogLoading = useCatalogStore((s) => s.isLoading);
+  const hasLoadedCatalog = useCatalogStore((s) => s.hasLoaded);
+  const catalogError = useCatalogStore((s) => s.error);
+  const fetchCatalog = useCatalogStore((s) => s.fetchCatalog);
 
   const railProducts = useMemo(() => {
     if (propProducts && propProducts.length > 0) return propProducts;
     if (storeProducts.length > 0) {
       return catalogService.getHeroRailProducts(7);
     }
-    // Instant curated editorial showcase while catalog loads or when Store API is unreachable locally
-    const preferredOrder = ['sfs-002', 'sfs-003', 'sfs-004', 'sfs-001', 'sfs-005', 'sfs-007', 'sfs-008'];
-    const byId = new Map(PRODUCTS.map((p) => [p.id, p]));
-    return preferredOrder
-      .map((id) => byId.get(id))
-      .filter((p): p is Product => Boolean(p))
-      .slice(0, 7);
+    return [];
   }, [propProducts, storeProducts]);
 
   // Start centered on Maharani Emerald Chanderi Anarkali Set (index 3)
@@ -633,7 +631,55 @@ export function ClothingRailHero({
   };
 
   if (railProducts.length === 0) {
-    return null;
+    return (
+      <section
+        ref={sectionRef}
+        aria-label="Interactive Ethnic Wear Boutique Rail"
+        className="relative overflow-hidden bg-ivory pt-8 pb-12 sm:pt-12 sm:pb-16"
+      >
+        <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-8 text-center">
+          <p className="typo-label text-[11px] tracking-[0.22em] text-brand-secondary uppercase mb-3">
+            {eyebrow}
+          </p>
+          <h1 className="font-serif text-3xl sm:text-5xl text-ink tracking-tight mb-4">
+            {headlineLines.map((line, i) => (
+              <span key={i} className="block">
+                {line}
+              </span>
+            ))}
+          </h1>
+          <p className="mx-auto max-w-xl text-sm sm:text-base text-ink-secondary mb-8">
+            {description}
+          </p>
+
+          {catalogLoading && !hasLoadedCatalog ? (
+            <div
+              role="status"
+              aria-label="Loading boutique collection"
+              className="mx-auto max-w-4xl h-[320px] sm:h-[380px] rounded-[8px] border border-border bg-[#EFECE0]/70 animate-pulse flex items-center justify-center"
+            >
+              <span className="typo-label text-xs tracking-[0.18em] text-ink-secondary uppercase">
+                Curating Collection…
+              </span>
+            </div>
+          ) : catalogError ? (
+            <div className="mx-auto max-w-lg">
+              <CatalogErrorState
+                message={catalogError}
+                onRetry={() => void fetchCatalog(true)}
+              />
+            </div>
+          ) : (
+            <div className="mx-auto max-w-lg">
+              <CatalogEmptyState
+                title="Collection Launching Soon"
+                description="Our curated ensembles are currently being updated. Please check back shortly."
+              />
+            </div>
+          )}
+        </div>
+      </section>
+    );
   }
 
   const activeProduct = railProducts[activeIndex] ?? railProducts[0];

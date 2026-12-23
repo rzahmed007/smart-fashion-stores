@@ -32,7 +32,11 @@ function sfs_ppe_get_credentials(): array {
         : (string) ($wc_settings['webhook_password'] ?? '');
 
     $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
-    $is_production_host = ($host === 's.smartfashionstores.in');
+    $is_production_host = in_array($host, [
+        's.smartfashionstores.in',
+        'smartfashionstores.in',
+        'www.smartfashionstores.in'
+    ], true);
     $is_prod = in_array($env, ['prod', 'production', 'live'], true);
     if ($is_production_host && !$is_prod) {
         return [
@@ -83,7 +87,7 @@ add_action('plugins_loaded', function () {
             $this->init_form_fields();
             $this->init_settings();
             $this->title = $this->get_option('title', 'PhonePe (UPI / Cards / NetBanking)');
-            $this->enabled = $this->get_option('enabled', 'yes');
+            $this->enabled = $this->get_option('enabled', 'no');
             add_action(
                 'woocommerce_update_options_payment_gateways_' . $this->id,
                 array($this, 'process_admin_options')
@@ -96,7 +100,7 @@ add_action('plugins_loaded', function () {
                     'title' => 'Enable/Disable',
                     'type' => 'checkbox',
                     'label' => 'Enable PhonePe (Headless React)',
-                    'default' => 'yes',
+                    'default' => 'no',
                 ],
                 'title' => [
                     'title' => 'Title',
@@ -279,6 +283,41 @@ add_action('rest_api_init', function () {
 
             $order_id = (int) $req->get_param('order_id');
             $redirect_url = esc_url_raw((string) $req->get_param('redirect_url'));
+            $allowed_origins = [
+                'https://smartfashionstores.in',
+                'https://www.smartfashionstores.in',
+            ];
+
+            $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+
+            if ($host === 'staging.s.smartfashionstores.in') {
+                $allowed_origins[] = 'http://localhost:5173';
+                $allowed_origins[] = 'http://127.0.0.1:5173';
+            }
+
+            if (empty($redirect_url)) {
+                return new WP_Error(
+                    'missing_redirect_url',
+                    'Payment return URL is required.',
+                    ['status' => 400]
+                );
+            }
+
+            $parts = wp_parse_url($redirect_url);
+            $origin = is_array($parts)
+                ? strtolower(($parts['scheme'] ?? '') . '://' . ($parts['host'] ?? ''))
+                    . (isset($parts['port']) ? ':' . $parts['port'] : '')
+                : '';
+
+            if (!in_array($origin, $allowed_origins, true)
+                || isset($parts['user'])
+                || isset($parts['pass'])) {
+                return new WP_Error(
+                    'invalid_redirect_url',
+                    'Invalid payment redirect URL.',
+                    ['status' => 400]
+                );
+            }
             $order = wc_get_order($order_id);
             if (!$order) {
                 return new WP_Error('order_not_found', 'Order not found.', ['status' => 404]);
@@ -329,7 +368,7 @@ add_action('rest_api_init', function () {
                         'paymentFlow' => [
                             'type' => 'PG_CHECKOUT',
                             'merchantUrls' => [
-                                'redirectUrl' => $redirect_url ?: home_url('/checkout'),
+                                'redirectUrl' => $redirect_url,
                             ],
                         ],
                     ]),

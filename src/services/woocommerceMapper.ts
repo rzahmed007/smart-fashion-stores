@@ -39,34 +39,12 @@ const CATEGORY_FALLBACK_IMAGES: Record<string, string> = {
   'festive-wear': '/images/festive-banarasi-sharara.jpg',
 };
 
-const WC_RAIL_IMAGE_BY_ID: Record<string, string> = {
-  '157': '/images/rail/wc-157-senisa.png',
-  '152': '/images/rail/wc-152-mox.png',
-  '136': '/images/rail/wc-136-saniya.png',
-  '123': '/images/rail/wc-123-kasheesh.png',
-  '104': '/images/rail/wc-104-husnara.png',
-  '91': '/images/rail/wc-91-zohra.png',
-  '86': '/images/rail/wc-86-vs12009.png',
-};
-
-const CATEGORY_RAIL_FALLBACK_IMAGES: Record<string, string> = {
-  'salwar-suits': '/images/rail/salwar-suit-emerald.png',
-  kurtis: '/images/rail/kurti-ivory-sage.png',
-  gowns: '/images/rail/festive-banarasi-sharara.png',
-  'ready-to-wear': '/images/rail/rtw-olive-set.png',
-  unstitched: '/images/rail/sage-chanderi-detail.png',
-  'smart-collection': '/images/rail/smart-moss-kurta.png',
-  'festive-wear': '/images/rail/wedding-olive-velvet.png',
-};
+const NEUTRAL_RAIL_PLACEHOLDER = '/images/placeholder-garment.svg';
 
 function resolveWCRailImage(wc: WCStoreProduct): string {
-  const byId = WC_RAIL_IMAGE_BY_ID[String(wc.id)];
-  if (byId) return byId;
-  for (const cat of wc.categories ?? []) {
-    const byCat = CATEGORY_RAIL_FALLBACK_IMAGES[cat.slug];
-    if (byCat) return byCat;
-  }
-  return '/images/rail/salwar-suit-emerald.png';
+  const primaryImage = wc.images?.find((img) => Boolean(img?.src))?.src;
+  if (primaryImage) return primaryImage;
+  return NEUTRAL_RAIL_PLACEHOLDER;
 }
 
 const VALID_SIZES: ProductSize[] = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'Free Size'];
@@ -118,24 +96,28 @@ function resolveColorHex(name: string): string {
   return '#263F12';
 }
 
-function extractSizes(wc: WCStoreProduct): SizeStock[] {
-  const inStock = wc.is_in_stock;
-  const stockCount = wc.low_stock_remaining ?? (inStock ? 10 : 0);
+function safeLower(val: string | null | undefined): string {
+  return typeof val === 'string' ? val.toLowerCase() : '';
+}
 
-  const sizeAttr = wc.attributes.find(
-    (a) => a.name.toLowerCase().includes('size') || a.taxonomy.toLowerCase().includes('size')
+function extractSizes(wc: WCStoreProduct): SizeStock[] {
+  const inStock = Boolean(wc.is_in_stock);
+  const stockCount = wc.low_stock_remaining ?? 0;
+
+  const sizeAttr = (wc.attributes ?? []).find(
+    (a) => safeLower(a?.name).includes('size') || safeLower(a?.taxonomy).includes('size')
   );
 
-  if (sizeAttr && sizeAttr.terms.length > 0) {
+  if (sizeAttr && Array.isArray(sizeAttr.terms) && sizeAttr.terms.length > 0) {
     const mapped = sizeAttr.terms
-      .map((t) => normalizeSize(t.name))
+      .map((t) => normalizeSize(t?.name ?? ''))
       .filter((s): s is ProductSize => s !== null);
     if (mapped.length > 0) {
       return mapped.map((size) => ({ size, inStock, stockCount }));
     }
   }
 
-  return [{ size: 'Free Size', inStock, stockCount }];
+  return [];
 }
 
 function extractColors(
@@ -143,34 +125,30 @@ function extractColors(
   images: string[],
   railImage: string
 ): ColorVariant[] {
-  const colorAttr = wc.attributes.find(
+  const colorAttr = (wc.attributes ?? []).find(
     (a) =>
-      a.name.toLowerCase().includes('color') ||
-      a.name.toLowerCase().includes('colour') ||
-      a.taxonomy.toLowerCase().includes('color')
+      safeLower(a?.name).includes('color') ||
+      safeLower(a?.name).includes('colour') ||
+      safeLower(a?.taxonomy).includes('color') ||
+      safeLower(a?.taxonomy).includes('colour')
   );
 
-  if (colorAttr && colorAttr.terms.length > 0) {
-    return colorAttr.terms.map((t, idx) => ({
-      name: decodeHtmlEntities(t.name),
-      hex: resolveColorHex(t.name),
-      image: images[idx] ?? images[0],
-      railImage,
-    }));
+  if (colorAttr && Array.isArray(colorAttr.terms) && colorAttr.terms.length > 0) {
+    return colorAttr.terms
+      .filter((t) => Boolean(t?.name))
+      .map((t, idx) => ({
+        name: decodeHtmlEntities(t.name),
+        hex: resolveColorHex(t.name),
+        image: images[idx] ?? images[0],
+        railImage,
+      }));
   }
 
-  return [
-    {
-      name: 'Signature',
-      hex: '#263F12',
-      image: images[0],
-      railImage,
-    },
-  ];
+  return [];
 }
 
 function extractFabric(wc: WCStoreProduct): string {
-  const fabricAttr = wc.attributes.find((a) => a.name.toLowerCase().includes('fabric'));
+  const fabricAttr = (wc.attributes ?? []).find((a) => safeLower(a?.name).includes('fabric'));
   if (fabricAttr && fabricAttr.terms.length > 0) {
     return decodeHtmlEntities(fabricAttr.terms.map((t) => t.name).join(', '));
   }
