@@ -55,7 +55,7 @@ export function ShoppingBenefitsSection() {
           preset="luxury-grid"
           itemCount={SHOPPING_BENEFITS.length}
           replayOnReentry
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5"
+          className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-5"
         >
           {SHOPPING_BENEFITS.map((benefit, index) => {
             const IconComponent = ICON_MAP[benefit.icon];
@@ -66,7 +66,7 @@ export function ShoppingBenefitsSection() {
               <ScrollRevealItem key={benefit.id} index={index}>
                 <article
                   className={cn(
-                    'group/feature relative flex h-full min-h-[215px] sm:min-h-[235px] flex-col justify-between rounded-[4px] border border-[#DDDCCF] p-6 sm:p-7 transition-all duration-300 ease-out hover:-translate-y-1 hover:border-[#B49A62] hover:shadow-[0_16px_32px_-16px_rgba(38,63,25,0.16)]',
+                    'group/feature relative flex h-full min-h-[165px] sm:min-h-[235px] flex-col justify-between rounded-[4px] border border-[#DDDCCF] p-3.5 sm:p-7 transition-all duration-300 ease-out hover:-translate-y-1 hover:border-[#B49A62] hover:shadow-[0_16px_32px_-16px_rgba(38,63,25,0.16)]',
                     isWarmCreamSurface
                       ? 'bg-[#F2F0E5] hover:bg-[#EFECE0]'
                       : 'bg-[#F8F7EE] hover:bg-white',
@@ -81,8 +81,8 @@ export function ShoppingBenefitsSection() {
 
                   <div>
                     <div className="flex items-start justify-between gap-3">
-                      <div className="h-12 w-12 shrink-0 rounded-[4px] border border-[#DDDCCF] bg-white flex items-center justify-center text-[#263F19] transition-all duration-300 ease-out group-hover/feature:border-[#B49A62] group-hover/feature:bg-[#263F19] group-hover/feature:text-[#F8F7EE] group-hover/feature:scale-105 group-hover/feature:-rotate-3">
-                        <IconComponent className="w-5 h-5" strokeWidth={1.5} aria-hidden="true" />
+                      <div className="h-9 w-9 sm:h-12 sm:w-12 shrink-0 rounded-[4px] border border-[#DDDCCF] bg-white flex items-center justify-center text-[#263F19] transition-all duration-300 ease-out group-hover/feature:border-[#B49A62] group-hover/feature:bg-[#263F19] group-hover/feature:text-[#F8F7EE] group-hover/feature:scale-105 group-hover/feature:-rotate-3">
+                        <IconComponent className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={1.5} aria-hidden="true" />
                       </div>
 
                       <span className="typo-label text-[11px] tracking-[0.16em] text-[#B49A62]">
@@ -90,13 +90,13 @@ export function ShoppingBenefitsSection() {
                       </span>
                     </div>
 
-                    <h3 className="mt-6 font-serif text-[22px] sm:text-[23px] font-medium leading-snug text-[#293324] transition-colors duration-200 group-hover/feature:text-[#1F3817]">
+                    <h3 className="mt-3 sm:mt-6 font-serif text-[16px] sm:text-[23px] font-medium leading-snug text-[#293324] transition-colors duration-200 group-hover/feature:text-[#1F3817]">
                       {benefit.title}
                     </h3>
                   </div>
 
-                  <div className="mt-4 pt-4 border-t border-[#DDDCCF]/85">
-                    <p className="font-sans text-xs sm:text-[13.5px] leading-relaxed text-[#77776C]">
+                  <div className="mt-2.5 pt-2.5 sm:mt-4 sm:pt-4 border-t border-[#DDDCCF]/85">
+                    <p className="font-sans text-[11px] sm:text-[13.5px] leading-relaxed text-[#77776C]">
                       {benefit.description}
                     </p>
                   </div>

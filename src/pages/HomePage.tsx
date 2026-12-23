@@ -14,8 +14,8 @@ export default function HomePage() {
       <ClothingRailHero />
       <ShopByCategorySection />
       <NewArrivalsSection />
-      <BestSellersSection />
       <ShopByOccasionSection />
+      <BestSellersSection />
       <ReadyToWearSection />
       <TestimonialsSection />
       <ShoppingBenefitsSection />
