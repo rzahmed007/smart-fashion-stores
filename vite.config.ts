@@ -36,6 +36,12 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      '/backend': {
+        target: 'https://smartfashionstores.in',
+        changeOrigin: true,
+        secure: true,
+        cookieDomainRewrite: 'localhost',
+      },
       '/wp-json': {
         target: 'https://s.smartfashionstores.in',
         changeOrigin: true,

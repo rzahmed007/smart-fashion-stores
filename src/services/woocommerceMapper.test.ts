@@ -150,10 +150,11 @@ describe('mapWCProductToProduct', () => {
     assert.equal(mapped.colors.length, 0);
   });
 
-  it('assigns transparent cutout railImage paths for live rail and fallback products', () => {
-    const senisa = mapWCProductToProduct(
+  it('uses WooCommerce product images for railImage even on legacy IDs and falls back to neutral placeholder when missing', () => {
+    const legacyIdWithOwnImage = mapWCProductToProduct(
       makeBaseWCProduct({
         id: 157,
+        images: [{ id: 1, src: 'https://example.com/dynamic-157.jpg', thumbnail: '', srcset: '', sizes: '', name: '', alt: '' }],
         attributes: [
           {
             id: 0,
@@ -165,19 +166,17 @@ describe('mapWCProductToProduct', () => {
         ],
       })
     );
-    assert.equal(senisa.railImage, '/images/rail/wc-157-senisa.png');
-    assert.equal(senisa.colors[0].railImage, '/images/rail/wc-157-senisa.png');
+    assert.equal(legacyIdWithOwnImage.railImage, 'https://example.com/dynamic-157.jpg');
+    assert.equal(legacyIdWithOwnImage.colors[0].railImage, 'https://example.com/dynamic-157.jpg');
 
-    const vs = mapWCProductToProduct(makeBaseWCProduct({ id: 86 }));
-    assert.equal(vs.railImage, '/images/rail/wc-86-vs12009.png');
-
-    const futureProduct = mapWCProductToProduct(
+    const noImageProduct = mapWCProductToProduct(
       makeBaseWCProduct({
         id: 9999,
+        images: [],
         categories: [{ id: 18, name: 'Kurtis', slug: 'kurtis', link: '' }],
       })
     );
-    assert.equal(futureProduct.railImage, '/images/rail/kurti-ivory-sage.png');
+    assert.equal(noImageProduct.railImage, '/images/placeholder-garment.svg');
   });
 
   it('extracts colors from Color, Colour, pa_color, and pa_colour attributes', () => {

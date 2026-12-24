@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { ProductGrid } from '@/components/product/ProductGrid';
+import { ProductCard } from '@/components/product/ProductCard';
 import { CatalogEmptyState, CatalogErrorState, ProductGridSkeleton } from '@/components/ui/CatalogStates';
 import { useCatalogStore } from '@/store/useCatalogStore';
 
@@ -35,7 +36,18 @@ export function NewArrivalsSection() {
         ) : newArrivals.length === 0 ? (
           <CatalogEmptyState title="No new arrivals yet" description="Check back soon for fresh additions." />
         ) : (
-          <ProductGrid products={newArrivals} />
+          <>
+            <div className="sm:hidden grid grid-rows-2 grid-flow-col auto-cols-[44vw] gap-2.5 overflow-x-auto snap-x snap-mandatory -mx-4 px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden touch-pan-x">
+              {newArrivals.map((product, index) => (
+                <div key={product.id} className="snap-start">
+                  <ProductCard product={product} priorityImage={index < 2} />
+                </div>
+              ))}
+            </div>
+            <div className="hidden sm:block">
+              <ProductGrid products={newArrivals} />
+            </div>
+          </>
         )}
       </div>
     </section>
